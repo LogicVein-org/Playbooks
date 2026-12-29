@@ -1,0 +1,11 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - name: Set SNMP location
+      cisco.ios.ios_config:
+        lines:
+          - snmp-server location {{ location }}
+    - name: Confirm Syslocation
+      cisco.ios.ios_command:
+        commands: show run | include snmp-server location
+        wait_for: result[0] contains {{ location }}

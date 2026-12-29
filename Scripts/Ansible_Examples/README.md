@@ -1,6 +1,6 @@
 # Ansible Examples
 
-206 ready-made Ansible playbooks for network devices, each with a LogicVein Playbook
+209 ready-made Ansible playbooks for network devices, each with a LogicVein Playbook
 that runs it. They cover reports, compliance checks, configuration changes,
 troubleshooting and OS upgrades.
 
@@ -20,12 +20,12 @@ troubleshooting and OS upgrades.
 
 | Folder | Contents | Where it goes |
 |---|---|---|
-| [`ansible/`](ansible) | The Ansible playbooks (`.yml`) and their settings, `ansible.cfg` | The sandbox's `scripts/ansible/` folder |
-| [`logicvein/`](logicvein) | The LogicVein Playbooks (`.json`): one for each Ansible playbook, and five that run a whole OS upgrade | Import into ThirdEye |
-| This folder | Four [short examples](#short-examples) (`Playbook_Script - Ansible - ....json`) to learn from | Import into ThirdEye |
+| [`ansible/`](ansible) | The Ansible playbooks (`.yml` or `.yaml`) and their settings, `ansible.cfg` | The sandbox's `scripts/ansible/` folder |
+| [`logicvein/`](logicvein) | The LogicVein Playbooks (`.json`): one for each Ansible playbook, five that run a whole OS upgrade, and one with its YAML in the script | Import into ThirdEye |
 
 A pair has the same name: `logicvein/multi_show_version.json` runs
-`ansible/multi_show_version.yml`. The start of the name is the platform:
+`ansible/multi_show_version.yml`. Except for the [short
+examples](#short-examples), the start of the name is the platform:
 
 | Name starts with | Devices |
 |---|---|
@@ -138,10 +138,11 @@ Start with a report, which changes nothing:
    before: Ansible uses the same credentials.
 3. Run it. The Script node returns `version`, `model`, `serial_number` and more.
 
-Every example has a Memo node, **About**, saying what it does, what it needs and what
-it returns. Set its inputs, if it has any, as replacement values in the Device Search node.
+Except for the [short examples](#short-examples), every one has a Memo node, **About**,
+saying what it does, what it needs and what it returns. Set its inputs, if it has any, as replacement values in the Device Search node.
 
-**Changes are a dry run until you say otherwise.** Examples that change a device have a
+**Changes are a dry run until you say otherwise**, except in the
+[short examples](#short-examples). The others that change a device have a
 `dry_run` input, set to `true`: they report what they would change and change nothing.
 Check the result, then set `dry_run` to `false` to apply it.
 
@@ -213,19 +214,18 @@ result = lvi.run_ansible("""
 
 ### Short examples
 
-Four small LogicVein Playbooks in this folder, for Cisco IOS and IOS-XE, show the same
-things in ThirdEye:
+Four small examples, for Cisco IOS and IOS-XE, show the same things in ThirdEye. They are
+simpler than the rest, and good ones to copy from:
 
-| Playbook | What it shows | Save its YAML as |
+| Playbook | Ansible playbook | What it shows |
 |---|---|---|
-| Script - Ansible - Show Version | Run an Ansible playbook file | `show_version.yaml` |
-| Script - Ansible - Show Version - Inline YAML | Run an Ansible playbook written in the script | Not needed |
-| Script - Ansible - Set SNMP Location | Pass a value to an Ansible playbook | `set_snmp_location.yaml` |
-| Script - Ansible - Reset Interface | Shut down an interface and bring it back up | `reset_interface.yaml` |
+| [show_version](logicvein/show_version.json) | [show_version.yaml](ansible/show_version.yaml) | Run an Ansible playbook file |
+| [show_version_inline](logicvein/show_version_inline.json) | In the script | Run an Ansible playbook written in the script |
+| [set_snmp_location](logicvein/set_snmp_location.json) | [set_snmp_location.yaml](ansible/set_snmp_location.yaml) | Pass a value to an Ansible playbook |
+| [reset_interface](logicvein/reset_interface.json) | [reset_interface.yaml](ansible/reset_interface.yaml) | Shut down an interface and bring it back up |
 
+- In ThirdEye their names start with **Script - Ansible**.
 - Choose your own devices in the Device Search node before running one.
-- Three of them show their YAML in a Memo node. Save it in `scripts/ansible/` on the
-  sandbox's host, under the name above.
 - **Set SNMP Location** and **Reset Interface** change the device straight away: they
   have no `dry_run`.
 - **Reset Interface** cuts the connection if you give it the interface the device is
@@ -279,7 +279,7 @@ These examples are provided as is and aren't covered by technical support. See t
 
 ## All the examples
 
-Click a category to open it.
+Click a category to open it. The four [short examples](#short-examples) are listed above.
 
 <details>
 <summary><b>Inventory and reports</b> (35)</summary>
