@@ -1,0 +1,217 @@
+{
+    "versionId": -2,
+    "visualScriptId": "fd90e9d3-cef0-54f2-ac14-7381c303542e",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Find a MAC address",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Find which port a MAC address is on (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "bc228fbd-17da-5e6b-bb02-3db154eb2582",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "mac_address": {
+                                "value": ""
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "e75eacfb-eca6-564a-a20e-47f35c2a1165",
+                            "name": "mac_address",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "81882f3b-88c0-5f25-af4d-b046112470d3",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_find_mac_address.yml\",\n    {\n        \"mac_address\": lvi.get(\"mac_address\", default=\"\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "8017cc84-3977-5761-a9d0-c68a63d56fd3",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Find which port a MAC address is on (Cisco IOS / IOS-XE)<br>Looks mac_address up (any common format) in the MAC address table and returns its VLAN and port. If that port leads to another Cisco device (a CDP neighbor), the neighbor is returned too, so you know where to look next.<br>Ansible playbook:<br>• cisco_ios_find_mac_address.yml<br>Inputs:<br>• mac_address (required)<br>Returns:<br>• mac_address<br>• found<br>• vlan<br>• port<br>• entry_type<br>• next_device<br>• next_device_ip</span>",
+                "plainText": "Find which port a MAC address is on (Cisco IOS / IOS-XE)\nLooks mac_address up (any common format) in the MAC address table and returns its VLAN and port. If that port leads to another Cisco device (a CDP neighbor), the neighbor is returned too, so you know where to look next.\nAnsible playbook:\n• cisco_ios_find_mac_address.yml\nInputs:\n• mac_address (required)\nReturns:\n• mac_address\n• found\n• vlan\n• port\n• entry_type\n• next_device\n• next_device_ip"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "e32c35b8-cec0-5957-827e-9b2dd7a93c9b",
+            "versionId": 900,
+            "fromNode": "bc228fbd-17da-5e6b-bb02-3db154eb2582",
+            "fromHandle": "device",
+            "toNode": "81882f3b-88c0-5f25-af4d-b046112470d3",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

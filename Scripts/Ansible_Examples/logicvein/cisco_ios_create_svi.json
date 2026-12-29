@@ -1,0 +1,374 @@
+{
+    "versionId": -2,
+    "visualScriptId": "75c68ec9-1db9-5a30-90f4-c0804f7f65d3",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Create an SVI",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Create a VLAN interface (SVI) (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "11a3cb85-1653-58e9-8de3-0e9c812b80d4",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "vlan": {
+                                "value": ""
+                            },
+                            "vlan_name": {
+                                "value": ""
+                            },
+                            "ip_address": {
+                                "value": ""
+                            },
+                            "mask": {
+                                "value": "255.255.255.0"
+                            },
+                            "dhcp_helper": {
+                                "value": ""
+                            },
+                            "description": {
+                                "value": ""
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "ffbc6d9a-f668-5e3c-a68e-0b8127d46556",
+                            "name": "vlan",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "4ffd7f31-1db7-5248-8cb7-dde2987dceba",
+                            "name": "vlan_name",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "9ec587ec-4900-504b-89a1-130aea056174",
+                            "name": "ip_address",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "168abcfe-8d11-5d9a-95fd-72e758709b13",
+                            "name": "mask",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "255.255.255.0",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "334d5664-6954-57d1-814b-7729b5a7cd2d",
+                            "name": "dhcp_helper",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "b06e3f5a-8429-5438-aa17-7443485b1f76",
+                            "name": "description",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "934bcf7e-2889-5466-98e6-36ddada21f31",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "21f9d98e-6ff2-5786-8975-1e61c21833ac",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_create_svi.yml\",\n    {\n        \"vlan\": lvi.get(\"vlan\", default=\"\"),\n        \"vlan_name\": lvi.get(\"vlan_name\", default=\"\"),\n        \"ip_address\": lvi.get(\"ip_address\", default=\"\"),\n        \"mask\": lvi.get(\"mask\", default=\"255.255.255.0\"),\n        \"dhcp_helper\": lvi.get(\"dhcp_helper\", default=\"\"),\n        \"description\": lvi.get(\"description\", default=\"\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "443d1ffb-34c8-5616-be2d-8702e8f1d0e4",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Create a VLAN interface (SVI) (Cisco IOS / IOS-XE)<br>Creates the VLAN if needed and its routed interface with ip_address and mask, an optional DHCP helper and description, and brings it up.<br>Ansible playbook:<br>• cisco_ios_create_svi.yml<br>Inputs:<br>• vlan (required)<br>• vlan_name (required)<br>• ip_address (required)<br>• mask<br>• dhcp_helper (required)<br>• description (required)<br>• dry_run (true by default)<br>Returns:<br>• interface<br>• ip_address<br>• commands</span>",
+                "plainText": "Create a VLAN interface (SVI) (Cisco IOS / IOS-XE)\nCreates the VLAN if needed and its routed interface with ip_address and mask, an optional DHCP helper and description, and brings it up.\nAnsible playbook:\n• cisco_ios_create_svi.yml\nInputs:\n• vlan (required)\n• vlan_name (required)\n• ip_address (required)\n• mask\n• dhcp_helper (required)\n• description (required)\n• dry_run (true by default)\nReturns:\n• interface\n• ip_address\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "6349cecf-eb23-5f2d-96a1-439ba473527d",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "de78fe87-fc83-5dae-bafa-14d42c56e16a",
+            "versionId": 900,
+            "fromNode": "11a3cb85-1653-58e9-8de3-0e9c812b80d4",
+            "fromHandle": "device",
+            "toNode": "21f9d98e-6ff2-5786-8975-1e61c21833ac",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "f2777f3d-77d8-5806-961e-e3fa409c3fa3",
+            "versionId": 900,
+            "fromNode": "21f9d98e-6ff2-5786-8975-1e61c21833ac",
+            "fromHandle": "output",
+            "toNode": "6349cecf-eb23-5f2d-96a1-439ba473527d",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

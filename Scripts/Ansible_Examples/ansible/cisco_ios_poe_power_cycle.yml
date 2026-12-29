@@ -1,0 +1,63 @@
+---
+# Power-cycle a PoE device (Cisco IOS / IOS-XE)
+#
+# Turns PoE off on interface_name, waits off_seconds, and turns it back on,
+# to restart a hung access point, phone or camera remotely. The port's PoE
+# setting is restored to auto; the change isn't saved, since the end state
+# is unchanged.
+- name: Power-cycle a PoE port
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    off_seconds: "10"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+          - off_seconds | int >= 2 and off_seconds | int <= 45
+        fail_msg: Needs a Cisco IOS or IOS-XE device, interface_name, and off_seconds of 2-45
+        quiet: true
+
+    - name: Get the port's PoE state
+      cisco.ios.ios_command:
+        commands: show power inline {{ interface_name }}
+      register: before
+      check_mode: false
+
+    - name: Refuse a port that isn't powering a device
+      ansible.builtin.assert:
+        that: before.stdout[0] is search('(?m)^\S+\s+auto\s+on\s')
+        fail_msg: "{{ interface_name }} isn't supplying PoE (admin auto, oper on)"
+        quiet: true
+
+    - name: Turn PoE off
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - power inline never
+
+    - name: Wait
+      ansible.builtin.pause:
+        seconds: "{{ off_seconds | int }}"
+      when: not ansible_check_mode
+
+    - name: Turn PoE back on
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - power inline auto
+
+    - name: Get the port's PoE state after
+      cisco.ios.ios_command:
+        commands: show power inline {{ interface_name }}
+      register: after
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          device: "{{ before.stdout[0] | regex_findall('(?m)^\\S+\\s+auto\\s+on\\s+[\\d.]+\\s+(.+?)\\s+\\S+\\s+[\\d.]+\\s*$') | first | default('') }}"
+          state_after: "{{ after.stdout[0].splitlines() | select('search', '^\\S+\\s+(auto|never)') | first | default('') }}"

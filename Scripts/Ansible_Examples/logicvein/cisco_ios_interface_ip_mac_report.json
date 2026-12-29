@@ -1,0 +1,200 @@
+{
+    "versionId": -2,
+    "visualScriptId": "5b627399-7b61-5ab8-af4b-d75a94616213",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Report interface IP and MAC addresses",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report each routed interface's IP and MAC address (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "fdc7beca-60df-586f-939d-dc57cc58c1a2",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {},
+                    "replacements": []
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "cad3b00e-dda9-55c7-8249-f8377b6df560",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_interface_ip_mac_report.yml\",\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "eba1b2a0-4184-5656-ad9f-c7fb66d67eab",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Report each routed interface's IP and MAC address (Cisco IOS / IOS-XE)<br>Reads `show interfaces` and lists every interface with an IP address: its address, MAC address and state, plus the same as CSV lines (hostname,interface,ip,mac).<br>Ansible playbook:<br>• cisco_ios_interface_ip_mac_report.yml<br>Returns:<br>• interfaces<br>• csv</span>",
+                "plainText": "Report each routed interface's IP and MAC address (Cisco IOS / IOS-XE)\nReads `show interfaces` and lists every interface with an IP address: its address, MAC address and state, plus the same as CSV lines (hostname,interface,ip,mac).\nAnsible playbook:\n• cisco_ios_interface_ip_mac_report.yml\nReturns:\n• interfaces\n• csv"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "201002ed-be7b-5a78-9962-52c92c8670e8",
+            "versionId": 900,
+            "fromNode": "fdc7beca-60df-586f-939d-dc57cc58c1a2",
+            "fromHandle": "device",
+            "toNode": "cad3b00e-dda9-55c7-8249-f8377b6df560",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

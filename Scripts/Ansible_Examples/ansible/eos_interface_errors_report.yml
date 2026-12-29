@@ -1,0 +1,37 @@
+---
+# Report interfaces with errors (Arista EOS)
+#
+# Reads `show interfaces counters errors` as JSON and lists every interface
+# with FCS, alignment, symbol, input or output errors, worst first.
+- name: Report interface errors
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'eos'
+        fail_msg: Needs an Arista EOS device
+        quiet: true
+
+    - name: Get the error counters
+      arista.eos.eos_command:
+        commands:
+          - command: show interfaces counters errors
+            output: json
+      register: show
+
+    - name: Pick the interfaces with errors
+      ansible.builtin.set_fact:
+        with_errors: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for name, c in (show.stdout[0].interfaceErrorCounters | default({})).items() -%}
+          {%- set total = c.values() | select('number') | sum -%}
+          {%- if total > 0 -%}{%- set ns.rows = ns.rows + [c | combine({'interface': name, 'total': total})] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows | sort(attribute='total', reverse=true) }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interfaces_with_errors: "{{ with_errors | length }}"
+          errors: "{{ with_errors }}"

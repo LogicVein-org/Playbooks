@@ -1,0 +1,50 @@
+---
+# Find unused switch ports (Cisco IOS / IOS-XE)
+#
+# Lists the Ethernet ports that are down and have received nothing for at
+# least min_weeks (or never), from `show interfaces`: candidates to reclaim.
+# "Last input" restarts at a reload, so a recently reloaded switch reports
+# few unused ports; the uptime is included to judge that.
+- name: Find unused ports
+  hosts: all
+  gather_facts: false
+  vars:
+    min_weeks: "8"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the interfaces and the uptime
+      cisco.ios.ios_command:
+        commands:
+          - show interfaces
+          - show version | include uptime is
+      register: show
+
+    - name: Find the unused ports
+      ansible.builtin.set_fact:
+        unused: >-
+          {%- set ns = namespace(rows=[], name='', down=false) -%}
+          {%- for line in show.stdout[0].splitlines() -%}
+          {%- if line and line[0] != ' ' -%}
+          {%- set ns.name = line.split()[0] -%}
+          {%- set ns.down = line is search('line protocol is down') and ns.name is search('Ethernet') -%}
+          {%- elif ns.down and 'Last input' in line -%}
+          {%- set last = line | regex_findall('Last input ([^,]+)') | first | default('') -%}
+          {%- set weeks = last | regex_findall('(\d+)y') | map('int') | sum * 52 + last | regex_findall('(\d+)w') | map('int') | sum -%}
+          {%- if last == 'never' or weeks >= min_weeks | int -%}
+          {%- set ns.rows = ns.rows + [{'interface': ns.name, 'last_input': last}] -%}
+          {%- endif -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          unused_port_count: "{{ unused | length }}"
+          unused_ports: "{{ unused }}"
+          uptime: "{{ show.stdout[1] | regex_findall('uptime is (.+)') | first | default('') }}"

@@ -1,0 +1,43 @@
+---
+# Report port status (Extreme Networks EXOS)
+#
+# Lists each port's admin state, link state, speed and duplex from show
+# ports no-refresh, with counts and the ports that are enabled but have no
+# link.
+- name: Report port status
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'exos'
+        fail_msg: Needs an Extreme Networks EXOS switch
+        quiet: true
+
+    - name: Get the port summary
+      ansible.netcommon.cli_command:
+        command: show ports no-refresh
+      register: show
+
+    - name: Read each port
+      ansible.builtin.set_fact:
+        ports: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for line in show.stdout.splitlines() -%}
+          {%- set m = line | regex_findall('^(\d+(?::\d+)?)\s.*?\s(E|D)\s+(A|R|NP|L|D|d|B)(?:\s+(\d+[GM]?)\s+(\S+))?\s*$') -%}
+          {%- if m -%}
+          {%- set ns.rows = ns.rows + [{'port': m[0][0], 'enabled': m[0][1] == 'E',
+          'link': {'A': 'active', 'R': 'ready', 'NP': 'not present', 'L': 'loopback', 'D': 'eld down', 'd': 'ethernet oam down', 'B': 'blocked'}[m[0][2]],
+          'speed': m[0][3], 'duplex': m[0][4]}] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          total: "{{ ports | length }}"
+          active: "{{ ports | selectattr('link', 'equalto', 'active') | list | length }}"
+          disabled: "{{ ports | rejectattr('enabled') | list | length }}"
+          enabled_no_link: "{{ ports | selectattr('enabled') | rejectattr('link', 'equalto', 'active') | map(attribute='port') | list }}"
+          ports: "{{ ports }}"

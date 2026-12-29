@@ -1,0 +1,217 @@
+{
+    "versionId": -2,
+    "visualScriptId": "8e29a1db-7f8b-5c2d-89f2-ab3c94417fac",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Report HSRP state",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report HSRP group state (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "26c58e7e-9930-5fe7-9160-6ae033e64940",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "expected_state": {
+                                "value": ""
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "8f88c3b7-771f-5a66-a939-e693dd35a406",
+                            "name": "expected_state",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "71d65454-fcfe-5dc8-a67d-ddaa34ec330f",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_hsrp_status_report.yml\",\n    {\n        \"expected_state\": lvi.get(\"expected_state\", default=\"\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "6525d964-d8b9-5480-b2e3-22343fce72af",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Report HSRP group state (Cisco IOS / IOS-XE)<br>Lists each HSRP group with its priority, preemption, state, and the active, standby and virtual addresses, from `show standby brief`. Set expected_state (Active or Standby) to flag groups in another state.<br>Ansible playbook:<br>• cisco_ios_hsrp_status_report.yml<br>Inputs:<br>• expected_state (required)<br>Returns:<br>• groups<br>• active_groups<br>• unexpected_state</span>",
+                "plainText": "Report HSRP group state (Cisco IOS / IOS-XE)\nLists each HSRP group with its priority, preemption, state, and the active, standby and virtual addresses, from `show standby brief`. Set expected_state (Active or Standby) to flag groups in another state.\nAnsible playbook:\n• cisco_ios_hsrp_status_report.yml\nInputs:\n• expected_state (required)\nReturns:\n• groups\n• active_groups\n• unexpected_state"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "4a00978a-6dcd-5615-ad2f-0cc252e92cab",
+            "versionId": 900,
+            "fromNode": "26c58e7e-9930-5fe7-9160-6ae033e64940",
+            "fromHandle": "device",
+            "toNode": "71d65454-fcfe-5dc8-a67d-ddaa34ec330f",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

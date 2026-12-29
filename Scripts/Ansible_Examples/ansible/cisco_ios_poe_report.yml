@@ -1,0 +1,46 @@
+---
+# Report PoE power use (Cisco IOS / IOS-XE)
+#
+# Returns the PoE budget (available, used, remaining watts) and each port
+# drawing power, with its device class; ports in a fault state are listed
+# separately.
+- name: Report PoE power use
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the PoE state
+      cisco.ios.ios_command:
+        commands: show power inline
+      register: show
+
+    - name: Read the ports
+      ansible.builtin.set_fact:
+        ports: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for name, admin, oper, watts, device, cls in show.stdout[0]
+          | regex_findall('(?m)^(\S+)\s+(auto|static|off|never)\s+(on|off|faulty|power-deny|err-disable)\s+([\d.]+)\s+(.*?)\s+(n/a|\d)\s+[\d.]+\s*$') -%}
+          {%- set ns.rows = ns.rows + [{'interface': name, 'admin': admin, 'oper': oper, 'watts': watts | float,
+          'device': device | trim, 'class': cls}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Read the power budget
+      ansible.builtin.set_fact:
+        budget: >-
+          {{ show.stdout[0] | regex_findall('Available:\s*([\d.]+)\S*\s+Used:\s*([\d.]+)\S*\s+Remaining:\s*([\d.]+)')
+          or show.stdout[0] | regex_findall('(?m)^\s*\d+\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*$') }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          available_watts: "{{ budget | map(attribute=0) | map('float') | sum | round(1) }}"
+          used_watts: "{{ budget | map(attribute=1) | map('float') | sum | round(1) }}"
+          remaining_watts: "{{ budget | map(attribute=2) | map('float') | sum | round(1) }}"
+          powered_ports: "{{ ports | selectattr('oper', 'equalto', 'on') | list }}"
+          faulty_ports: "{{ ports | selectattr('oper', 'in', ['faulty', 'power-deny', 'err-disable']) | map(attribute='interface') | list }}"

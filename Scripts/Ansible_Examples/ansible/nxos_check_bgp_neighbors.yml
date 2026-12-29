@@ -1,0 +1,51 @@
+---
+# Check that BGP sessions are established (Cisco NX-OS)
+#
+# Reads `show bgp ipv4 unicast summary` (in vrf, default "default") and flags
+# each neighbor that isn't Established or sends fewer than min_prefixes
+# prefixes.
+- name: Check BGP neighbors
+  hosts: all
+  gather_facts: false
+  vars:
+    vrf: default
+    min_prefixes: "0"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'nxos'
+        fail_msg: Needs a Cisco NX-OS device
+        quiet: true
+
+    - name: Get the BGP summary
+      cisco.nxos.nxos_command:
+        commands: show bgp ipv4 unicast summary vrf {{ vrf }}
+      register: show
+
+    - name: Read the neighbors
+      ansible.builtin.set_fact:
+        neighbors: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for address, asn, updown, state in show.stdout[0]
+          | regex_findall('(?m)^(\d+\.\d+\.\d+\.\d+)\s+\d+\s+(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+(\S+)\s+(\S+)\s*$') -%}
+          {%- set up = state is match('^\d+$') -%}
+          {%- set ns.rows = ns.rows + [{'neighbor': address, 'remote_as': asn | int, 'up_down': updown,
+          'state': 'Established' if up else state, 'prefixes': state | int if up else 0}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          neighbors: "{{ neighbors }}"
+      vars:
+        problems: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for n in neighbors -%}
+          {%- if n.state != 'Established' -%}{%- set ns.rows = ns.rows + [n.neighbor ~ ' is ' ~ n.state] -%}
+          {%- elif n.prefixes < min_prefixes | int -%}{%- set ns.rows = ns.rows + [n.neighbor ~ ' sends only ' ~ n.prefixes ~ ' prefixes'] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}

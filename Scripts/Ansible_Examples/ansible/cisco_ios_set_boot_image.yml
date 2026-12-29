@@ -1,0 +1,70 @@
+---
+# Set the boot image (Cisco IOS, bundle mode)
+#
+# Makes image_file the first `boot system` entry, keeping the current image
+# as a fallback (keep_fallback=true), and saves the configuration. The new
+# image is used at the next reload (see cisco_ios_schedule_reload.yml). Devices
+# booting packages.conf (IOS-XE INSTALL mode) are refused: upgrade those
+# with `install add ... activate commit`.
+- name: Set the boot image
+  hosts: all
+  gather_facts: false
+  vars:
+    image_file: flash:c2960x-universalk9-mz.152-7.E10.bin
+    keep_fallback: "true"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - image_file is match('^\S+:\S+$')
+        fail_msg: Needs a Cisco IOS device, and image_file (e.g. flash:image.bin)
+        quiet: true
+
+    - name: Get the boot configuration, the running image and the file
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | include ^boot system
+          - show version | include System image file
+          - dir {{ image_file }}
+      register: show
+      check_mode: false
+
+    - name: Read the current state
+      ansible.builtin.set_fact:
+        boot_lines: "{{ show.stdout[0].splitlines() | map('trim') | select('match', 'boot system') | list }}"
+        running_image: "{{ show.stdout[1] | regex_findall('\"(\\S+)\"') | first | default('') }}"
+
+    - name: Refuse INSTALL mode, or a missing image
+      ansible.builtin.assert:
+        that:
+          - running_image is not search('packages.conf')
+          # A listing line ending in the file's name (dir lists a file in a subdirectory by its
+          # name alone): `%Error opening flash:x.bin` names the file too.
+          - show.stdout[2] is search('\s' ~ (image_file.split(':')[-1].split('/')[-1] | regex_escape) ~ '\s*$', multiline=true)
+        fail_msg: The device boots packages.conf (INSTALL mode), or {{ image_file }} isn't there
+        quiet: true
+
+    - name: Work out the boot lines
+      ansible.builtin.set_fact:
+        wanted_lines: >-
+          {{ ['boot system ' ~ image_file]
+          + (['boot system ' ~ running_image] if keep_fallback | bool and running_image and running_image != image_file else []) }}
+
+    - name: Set the boot images
+      cisco.ios.ios_config:
+        before:
+          - no boot system
+        lines: "{{ wanted_lines }}"
+        match: none
+        save_when: changed
+      register: config
+      when: boot_lines != wanted_lines
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          running_image: "{{ running_image }}"
+          boot_lines_before: "{{ boot_lines }}"
+          boot_lines_after: "{{ wanted_lines }}"
+          commands: "{{ config.commands | default([]) }}"

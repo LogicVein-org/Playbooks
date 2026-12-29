@@ -1,0 +1,60 @@
+---
+# Set the SNTP servers (Cisco Small Business: CBS, SG)
+#
+# Makes SNTP the clock source with exactly ntp_servers (comma-separated):
+# adds the missing servers, removes others, turns on the unicast SNTP
+# client, and saves the configuration.
+- name: Set the SNTP servers
+  hosts: all
+  gather_facts: false
+  vars:
+    ntp_servers: 10.50.10.1,10.50.10.2
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ciscosmb'
+          - ntp_servers is match('^[\w.:-]+(,[\w.:-]+)*$')
+        fail_msg: Needs a Cisco Small Business switch, and ntp_servers (comma-separated, no spaces)
+        quiet: true
+
+    - name: Get the running configuration
+      ansible.netcommon.cli_command:
+        command: show running-config
+      register: before
+      check_mode: false
+
+    - name: Read the SNTP settings
+      ansible.builtin.set_fact:
+        servers_before: "{{ before.stdout | regex_findall('(?m)^sntp server (\\S+)') }}"
+        servers_after: "{{ ntp_servers.split(',') }}"
+        clock_from_sntp: "{{ before.stdout is search('(?m)^clock source sntp') }}"
+        client_on: "{{ before.stdout is search('(?m)^sntp unicast client enable') }}"
+
+    - name: Work out the commands
+      ansible.builtin.set_fact:
+        needed: >-
+          {{ (servers_before | reject('in', servers_after) | map('regex_replace', '^', 'no sntp server ') | list)
+          + (servers_after | reject('in', servers_before) | map('regex_replace', '^', 'sntp server ') | map('regex_replace', '$', ' poll') | list)
+          + ([] if clock_from_sntp else ['clock source sntp'])
+          + ([] if client_on else ['sntp unicast client enable', 'sntp unicast client poll']) }}
+
+    - name: Apply them in configuration mode
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop: "{{ ['configure terminal'] + needed + ['end'] }}"
+      when: not ansible_check_mode and needed | length > 0
+
+    - name: Save the configuration
+      ansible.netcommon.cli_command:
+        command: write memory
+        prompt: '\(Y/N\)'
+        answer: "Y"
+      when: not ansible_check_mode and needed | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          servers_before: "{{ servers_before }}"
+          servers_after: "{{ servers_after }}"
+          commands: "{{ needed }}"

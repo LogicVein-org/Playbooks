@@ -1,0 +1,348 @@
+{
+    "versionId": -2,
+    "visualScriptId": "2e41bcf9-d49c-5840-ae74-02275175a9d5",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Add a static route",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Add a static route if it's missing (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "6e445d3b-0f9a-5be0-9447-802950c5aaa7",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "network": {
+                                "value": "192.168.40.0"
+                            },
+                            "mask": {
+                                "value": "255.255.255.0"
+                            },
+                            "next_hop": {
+                                "value": "192.168.40.254"
+                            },
+                            "route_name": {
+                                "value": ""
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "20708d1b-ee3e-5168-8c96-cd987d5321e6",
+                            "name": "network",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "192.168.40.0",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "4ece20a0-8603-57e6-b1e2-8bb8757a570c",
+                            "name": "mask",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "255.255.255.0",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "86bb7050-73a9-5ea7-9725-10bc5bbc0928",
+                            "name": "next_hop",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "192.168.40.254",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "7ba1a604-773c-507b-a878-f423f1c25ac5",
+                            "name": "route_name",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "2d301865-44b8-595e-8167-9a013523edca",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "5d58bea4-bb8d-5843-9c59-72d46bba410a",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_add_static_route.yml\",\n    {\n        \"network\": lvi.get(\"network\", default=\"192.168.40.0\"),\n        \"mask\": lvi.get(\"mask\", default=\"255.255.255.0\"),\n        \"next_hop\": lvi.get(\"next_hop\", default=\"192.168.40.254\"),\n        \"route_name\": lvi.get(\"route_name\", default=\"\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "95f851ea-9c57-5472-a086-75dca50c9984",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Add a static route if it's missing (Cisco IOS / IOS-XE)<br>Adds `ip route &lt;network&gt; &lt;mask&gt; &lt;next hop&gt;` when the running configuration doesn't have it, saves, and confirms the route is configured.<br>Ansible playbook:<br>• cisco_ios_add_static_route.yml<br>Inputs:<br>• network<br>• mask<br>• next_hop<br>• route_name (required)<br>• dry_run (true by default)<br>Returns:<br>• route<br>• already_present<br>• commands</span>",
+                "plainText": "Add a static route if it's missing (Cisco IOS / IOS-XE)\nAdds `ip route <network> <mask> <next hop>` when the running configuration doesn't have it, saves, and confirms the route is configured.\nAnsible playbook:\n• cisco_ios_add_static_route.yml\nInputs:\n• network\n• mask\n• next_hop\n• route_name (required)\n• dry_run (true by default)\nReturns:\n• route\n• already_present\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "4c8307f3-fd92-58d4-b714-fbcc7d74a44b",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "cdf4741d-736e-5b12-92be-56f793ed97f7",
+            "versionId": 900,
+            "fromNode": "6e445d3b-0f9a-5be0-9447-802950c5aaa7",
+            "fromHandle": "device",
+            "toNode": "5d58bea4-bb8d-5843-9c59-72d46bba410a",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "01b964c4-f889-531d-b76b-13ce77f7ab61",
+            "versionId": 900,
+            "fromNode": "5d58bea4-bb8d-5843-9c59-72d46bba410a",
+            "fromHandle": "output",
+            "toNode": "4c8307f3-fd92-58d4-b714-fbcc7d74a44b",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

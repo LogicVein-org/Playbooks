@@ -1,0 +1,309 @@
+{
+    "versionId": -2,
+    "visualScriptId": "8e8cac5a-27de-53c5-9a5b-348f180e7484",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - NX-OS - Reload into a new boot image",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Reload into a new boot image (Cisco NX-OS)",
+    "nodes": [
+        {
+            "nodeId": "4477e654-529e-5eea-a837-51bc62b66a5f",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "image_file": {
+                                "value": "bootflash:nxos.9.3.16.bin"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "29c0ac7d-0800-50f0-bf30-ae3a6624c248",
+                            "name": "image_file",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "bootflash:nxos.9.3.16.bin",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "0abd150f-7299-5617-bdaa-768fef22273d",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "132fb238-b517-5598-b2dc-fe40b50a7699",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"nxos_reload.yml\",\n    {\n        \"image_file\": lvi.get(\"image_file\", default=\"bootflash:nxos.9.3.16.bin\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "555f158a-3678-505a-a44e-ef2644a10b04",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Reload into a new boot image (Cisco NX-OS)<br>Checks that the NX-OS boot variable already points at image_file (set it with nxos_set_boot_image.yml), so the switch can't reload into its old image by mistake, saves the configuration and reloads at once. NX-OS has no delayed `reload in`, so the switch drops the session as it goes down: the reload task counts that as success, and fails if the command returns with the switch still up (an error, or the reload aborted). A dry run (check mode) reloads nothing and reports in boot_ready whether the boot variable is set yet; in the complete OS upgrade's dry run it isn't, as setting it was only previewed.<br>Ansible playbook:<br>• nxos_reload.yml<br>Inputs:<br>• image_file<br>• dry_run (true by default)<br>Returns:<br>• boot_image<br>• boot_ready<br>• reload_sent<br>• reload_message</span>",
+                "plainText": "Reload into a new boot image (Cisco NX-OS)\nChecks that the NX-OS boot variable already points at image_file (set it with nxos_set_boot_image.yml), so the switch can't reload into its old image by mistake, saves the configuration and reloads at once. NX-OS has no delayed `reload in`, so the switch drops the session as it goes down: the reload task counts that as success, and fails if the command returns with the switch still up (an error, or the reload aborted). A dry run (check mode) reloads nothing and reports in boot_ready whether the boot variable is set yet; in the complete OS upgrade's dry run it isn't, as setting it was only previewed.\nAnsible playbook:\n• nxos_reload.yml\nInputs:\n• image_file\n• dry_run (true by default)\nReturns:\n• boot_image\n• boot_ready\n• reload_sent\n• reload_message"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "31294907-3329-5340-b8d1-22d444058ff1",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "7fd8da15-bd5e-568d-9fde-708fb451c570",
+            "versionId": 900,
+            "fromNode": "4477e654-529e-5eea-a837-51bc62b66a5f",
+            "fromHandle": "device",
+            "toNode": "132fb238-b517-5598-b2dc-fe40b50a7699",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "3b9287b8-f609-5c4a-bc63-e87aa2d91872",
+            "versionId": 900,
+            "fromNode": "132fb238-b517-5598-b2dc-fe40b50a7699",
+            "fromHandle": "output",
+            "toNode": "31294907-3329-5340-b8d1-22d444058ff1",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

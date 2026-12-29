@@ -1,0 +1,348 @@
+{
+    "versionId": -2,
+    "visualScriptId": "1258a74d-0f6f-5aa8-a7ac-0930e6787be9",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - RouterOS - Add to an address list",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Add an address to a firewall address list (MikroTik RouterOS)",
+    "nodes": [
+        {
+            "nodeId": "82353794-2cba-57dd-90e3-4485cba444a8",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "list_name": {
+                                "value": "blocklist"
+                            },
+                            "address": {
+                                "value": ""
+                            },
+                            "comment": {
+                                "value": "Added by LogicVein"
+                            },
+                            "entry_timeout": {
+                                "value": ""
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "bfbe588e-5627-5173-b897-a87bbf5f6962",
+                            "name": "list_name",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "blocklist",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "d631c368-3f04-57c2-929c-e0b9526dfda4",
+                            "name": "address",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "c3250d75-aa5a-5780-b3b1-51b0a711cace",
+                            "name": "comment",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "Added by LogicVein",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "03e4de59-2537-58f7-b876-a1d43e857d7c",
+                            "name": "entry_timeout",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "17b12487-e882-5342-9f83-15b6c032ba6b",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "affcc8ca-d794-5084-998b-aa35d1bf2d83",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"routeros_address_list_add.yml\",\n    {\n        \"list_name\": lvi.get(\"list_name\", default=\"blocklist\"),\n        \"address\": lvi.get(\"address\", default=\"\"),\n        \"comment\": lvi.get(\"comment\", default=\"Added by LogicVein\"),\n        \"entry_timeout\": lvi.get(\"entry_timeout\", default=\"\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "a710e5de-8939-5d6e-b593-c37ba8e24d3f",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Add an address to a firewall address list (MikroTik RouterOS)<br>Adds address to the firewall address list list_name (e.g. a blocklist the firewall drops), with a comment and an optional entry_timeout, unless it is already there.<br>Ansible playbook:<br>• routeros_address_list_add.yml<br>Inputs:<br>• list_name<br>• address (required)<br>• comment<br>• entry_timeout (required)<br>• dry_run (true by default)<br>Returns:<br>• list_name<br>• address<br>• already_present</span>",
+                "plainText": "Add an address to a firewall address list (MikroTik RouterOS)\nAdds address to the firewall address list list_name (e.g. a blocklist the firewall drops), with a comment and an optional entry_timeout, unless it is already there.\nAnsible playbook:\n• routeros_address_list_add.yml\nInputs:\n• list_name\n• address (required)\n• comment\n• entry_timeout (required)\n• dry_run (true by default)\nReturns:\n• list_name\n• address\n• already_present"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "297afcd3-175b-5db0-8807-a3a33e47f313",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "7e9827d9-f152-596c-ba0e-4801c66dccec",
+            "versionId": 900,
+            "fromNode": "82353794-2cba-57dd-90e3-4485cba444a8",
+            "fromHandle": "device",
+            "toNode": "affcc8ca-d794-5084-998b-aa35d1bf2d83",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "5bce3962-1215-53d9-b6c8-b3711e7e95fe",
+            "versionId": 900,
+            "fromNode": "affcc8ca-d794-5084-998b-aa35d1bf2d83",
+            "fromHandle": "output",
+            "toNode": "297afcd3-175b-5db0-8807-a3a33e47f313",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

@@ -1,0 +1,45 @@
+---
+# Roll back to a configuration checkpoint (Cisco NX-OS)
+#
+# Shows the changes that rolling back to checkpoint_name would make, and,
+# unless dry_run, rolls the running configuration back to it atomically
+# (all or nothing) and saves.
+- name: Roll back to a checkpoint
+  hosts: all
+  gather_facts: false
+  vars:
+    checkpoint_name: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'nxos'
+          - checkpoint_name is match('^[\w-]+$')
+        fail_msg: Needs a Cisco NX-OS device, and checkpoint_name
+        quiet: true
+
+    - name: Show what would change
+      cisco.nxos.nxos_command:
+        commands: show diff rollback-patch running-config checkpoint {{ checkpoint_name }}
+      register: config_diff
+      check_mode: false
+
+    - name: Roll back
+      cisco.nxos.nxos_command:
+        commands: rollback running-config checkpoint {{ checkpoint_name }} atomic
+      register: rollback
+      vars:
+        ansible_command_timeout: 80
+      when: not ansible_check_mode
+
+    - name: Save the configuration
+      cisco.nxos.nxos_command:
+        commands: copy running-config startup-config
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          checkpoint_name: "{{ checkpoint_name }}"
+          rollback_patch: "{{ config_diff.stdout[0] }}"
+          result: "{{ (rollback.stdout | default(['(dry run)']))[0] }}"

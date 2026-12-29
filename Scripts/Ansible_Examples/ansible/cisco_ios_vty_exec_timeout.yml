@@ -1,0 +1,44 @@
+---
+# Set the idle session timeout on the VTY lines (Cisco IOS / IOS-XE)
+#
+# Sets `exec-timeout <minutes> 0` on the VTY lines (and the console, with
+# include_console=true), so idle sessions are logged out.
+- name: Set the VTY session timeout
+  hosts: all
+  gather_facts: false
+  vars:
+    vty_range: 0 15
+    timeout_minutes: "30"
+    include_console: "false"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - vty_range is match('^\d+( \d+)?$')
+          - timeout_minutes | int > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, vty_range (e.g. "0 15") and timeout_minutes above 0
+        quiet: true
+
+    - name: Set the VTY exec timeout
+      cisco.ios.ios_config:
+        parents: line vty {{ vty_range }}
+        lines:
+          - exec-timeout {{ timeout_minutes | int }} 0
+        save_when: changed
+      register: vty
+
+    - name: Set the console exec timeout
+      cisco.ios.ios_config:
+        parents: line con 0
+        lines:
+          - exec-timeout {{ timeout_minutes | int }} 0
+        save_when: changed
+      register: console
+      when: include_console | bool
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          timeout_minutes: "{{ timeout_minutes | int }}"
+          commands: "{{ vty.commands | default([]) + console.commands | default([]) }}"

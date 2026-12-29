@@ -1,0 +1,59 @@
+---
+# Set the SNTP servers (Extreme Networks EXOS)
+#
+# Sets the primary and (optional) secondary SNTP servers, reached through
+# virtual router vr (VR-Mgmt for the management port, VR-Default for
+# front-panel ports), turns the SNTP client on, and saves the
+# configuration.
+- name: Set the SNTP servers
+  hosts: all
+  gather_facts: false
+  vars:
+    primary_server: 10.50.10.1
+    secondary_server: 10.50.10.2
+    vr: VR-Mgmt
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'exos'
+          - primary_server is match('^[\w.:-]+$')
+          - secondary_server is match('^[\w.:-]*$')
+          - vr is match('^[\w-]+$')
+        fail_msg: Needs an Extreme Networks EXOS switch, primary_server, and an optional secondary_server
+        quiet: true
+
+    - name: Get the configuration
+      ansible.netcommon.cli_command:
+        command: show configuration
+      register: before
+      check_mode: false
+
+    - name: Work out the lines
+      ansible.builtin.set_fact:
+        primary_before: "{{ before.stdout | regex_findall('(?m)^configure sntp-client primary (\\S+)') | first | default('') }}"
+        secondary_before: "{{ before.stdout | regex_findall('(?m)^configure sntp-client secondary (\\S+)') | first | default('') }}"
+        enabled: "{{ before.stdout is search('(?m)^enable sntp-client') }}"
+
+    - name: List them
+      ansible.builtin.set_fact:
+        needed: >-
+          {{ ([] if primary_before == primary_server else ['configure sntp-client primary ' ~ primary_server ~ ' vr ' ~ vr])
+          + ([] if secondary_before == secondary_server
+             else ['configure sntp-client secondary ' ~ secondary_server ~ ' vr ' ~ vr] if secondary_server
+             else ['unconfigure sntp-client secondary'])
+          + ([] if enabled else ['enable sntp-client']) }}
+
+    - name: Set the servers
+      community.network.exos_config:
+        lines: "{{ needed }}"
+        match: none
+        save_when: changed
+      when: needed | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          primary_before: "{{ primary_before }}"
+          secondary_before: "{{ secondary_before }}"
+          commands: "{{ needed }}"

@@ -1,0 +1,338 @@
+{
+    "versionId": -2,
+    "visualScriptId": "d8a238f1-8096-57fe-9cb7-dadd9caa7525",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - EXOS - Check management access settings",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Check management access settings (Extreme Networks EXOS)",
+    "nodes": [
+        {
+            "nodeId": "d73592c6-32b9-5b12-8371-d95e9db1074e",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {},
+                    "replacements": []
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "3e82e145-0eaa-56cf-b355-5f4f67364f9e",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"exos_check_management_security.yml\",\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "5794e38c-0729-543d-81de-3754175ce60f",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Check management access settings (Extreme Networks EXOS)<br>Flags the insecure or missing management settings in the configuration: telnet on, SSH off, plain-HTTP web access on, SNMPv1/v2c access on, and no SNTP client.<br>Ansible playbook:<br>• exos_check_management_security.yml<br>Returns:<br>• compliant<br>• violations<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Check management access settings (Extreme Networks EXOS)\nFlags the insecure or missing management settings in the configuration: telnet on, SSH off, plain-HTTP web access on, SNMPv1/v2c access on, and no SNTP client.\nAnsible playbook:\n• exos_check_management_security.yml\nReturns:\n• compliant\n• violations\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "ca08a053-8b9a-5899-80c8-d383a619b2ed",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "b6eee6f2-efe8-5164-92bf-792453a1846a",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Check management access settings: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "6952ccc8-c038-5cae-a2e4-4595309d8d38",
+            "versionId": 900,
+            "fromNode": "d73592c6-32b9-5b12-8371-d95e9db1074e",
+            "fromHandle": "device",
+            "toNode": "3e82e145-0eaa-56cf-b355-5f4f67364f9e",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "f7d7a555-7e2e-5426-bceb-8239c4ea2287",
+            "versionId": 900,
+            "fromNode": "3e82e145-0eaa-56cf-b355-5f4f67364f9e",
+            "fromHandle": "output",
+            "toNode": "ca08a053-8b9a-5899-80c8-d383a619b2ed",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "dbbf421a-4a6d-529a-bb6b-f698c2091e97",
+            "versionId": 900,
+            "fromNode": "ca08a053-8b9a-5899-80c8-d383a619b2ed",
+            "fromHandle": "matches",
+            "toNode": "b6eee6f2-efe8-5164-92bf-792453a1846a",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

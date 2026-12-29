@@ -1,0 +1,42 @@
+---
+# Apply common hardening settings (Cisco IOS / IOS-XE)
+#
+# Applies the low-risk settings that cisco_ios_check_hardening_baseline.yml checks:
+# password encryption, log timestamps, SSH version 2, no IP source routing,
+# TCP keepalives, login failure logging and no HTTP server. It does NOT
+# turn on AAA or change VTY access, which can lock you out: do those
+# deliberately. Set keep_https=true to leave the HTTPS server on (needed by
+# some management tools and WebUI).
+- name: Apply the hardening baseline
+  hosts: all
+  gather_facts: false
+  vars:
+    keep_https: "true"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Apply the settings
+      cisco.ios.ios_config:
+        lines: >-
+          {{ ['service password-encryption',
+              'service timestamps log datetime msec localtime show-timezone',
+              'service timestamps debug datetime msec localtime show-timezone',
+              'service tcp-keepalives-in',
+              'service tcp-keepalives-out',
+              'no ip source-route',
+              'no ip http server',
+              'ip ssh version 2',
+              'login on-failure log',
+              'login on-success log']
+          + ([] if keep_https | bool else ['no ip http secure-server']) }}
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          commands: "{{ config.commands | default([]) }}"

@@ -1,0 +1,76 @@
+---
+# Sync the configuration to the device group (F5 BIG-IP)
+#
+# Pushes this device's configuration to the other members of device_group
+# when they're out of sync, then waits for the group to report In Sync.
+# Refuses to sync from a standby device (that would overwrite the active
+# device's newer configuration) unless allow_from_standby is true.
+- name: Sync the configuration to the device group
+  hosts: all
+  gather_facts: false
+  vars:
+    device_group: ""
+    allow_from_standby: "false"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'bigip'
+          - device_group is match('^[\w./-]+$')
+        fail_msg: Needs an F5 BIG-IP device, and device_group (e.g. LTM-ha)
+        quiet: true
+
+    - name: Find the login shell (tmsh rejects "tmsh -v", bash runs it)
+      ansible.netcommon.cli_command:
+        command: tmsh -v
+      register: shell_probe
+      failed_when: false
+      check_mode: false
+
+    - name: Prefix tmsh commands when the shell is bash
+      ansible.builtin.set_fact:
+        tmsh: "{{ '' if (shell_probe.msg | default('') ~ shell_probe.stdout | default('')) is search('Syntax Error') else 'tmsh ' }}"
+
+    - name: Get the failover state and the sync status
+      ansible.netcommon.cli_command:
+        command: "{{ tmsh }}{{ item }}"
+      loop:
+        - show sys failover
+        - show cm sync-status
+      register: before
+      check_mode: false
+
+    - name: Read them
+      ansible.builtin.set_fact:
+        failover_state: "{{ before.results[0].stdout | regex_findall('Failover\\s+(\\S+)') | first | default('unknown') }}"
+        status_before: "{{ before.results[1].stdout | regex_findall('(?m)^Status\\s+(\\S.*?)\\s*$') | first | default('unknown') }}"
+
+    - name: Refuse to sync from a standby device
+      ansible.builtin.assert:
+        that: failover_state == 'active' or allow_from_standby | bool or status_before == 'In Sync'
+        fail_msg: This device is {{ failover_state }}; sync from the active device (or set allow_from_standby)
+        quiet: true
+
+    - name: Sync to the group
+      ansible.netcommon.cli_command:
+        command: "{{ tmsh }}run cm config-sync to-group {{ device_group }}"
+      when: not ansible_check_mode and status_before != 'In Sync'
+
+    - name: Wait for the group to be in sync
+      ansible.netcommon.cli_command:
+        command: "{{ tmsh }}show cm sync-status"
+      register: after
+      until: after.stdout is search('(?m)^Status\s+In Sync')
+      retries: 6
+      delay: 5
+      when: not ansible_check_mode and status_before != 'In Sync'
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          failover_state: "{{ failover_state }}"
+          status_before: "{{ status_before }}"
+          status_after: >-
+            {{ after.stdout | regex_findall('(?m)^Status\s+(\S.*?)\s*$') | first | default('')
+            if after.stdout is defined else status_before }}
+          synced: "{{ after.stdout is defined }}"

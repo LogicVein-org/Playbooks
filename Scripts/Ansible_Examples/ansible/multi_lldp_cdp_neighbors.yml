@@ -1,0 +1,57 @@
+---
+# Report CDP and LLDP neighbors (any supported platform)
+#
+# Lists the neighbors each discovery protocol sees: CDP (Cisco IOS / NX-OS)
+# with each neighbor's address and platform, and LLDP where the platform
+# supports it. A protocol that is turned off is reported, not fatal.
+- name: Report CDP and LLDP neighbors
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Pick the commands for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        neighbor_commands:
+          ios: [show cdp neighbors detail, show lldp neighbors]
+          nxos: [show cdp neighbors detail, show lldp neighbors]
+          eos: [show lldp neighbors]
+          junos: [show lldp neighbors]
+          routeros: [/ip neighbor print detail]
+
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: platform in neighbor_commands
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook"
+        quiet: true
+
+    - name: Get the neighbors
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop: "{{ neighbor_commands[platform] }}"
+      register: show
+      failed_when: false
+
+    - name: Read the CDP neighbors
+      ansible.builtin.set_fact:
+        cdp_neighbors: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for r in show.results if r.item is search('cdp') and r.stdout is defined -%}
+          {%- for block in r.stdout.split('-------------------------') if 'Device ID' in block -%}
+          {%- set ns.rows = ns.rows + [{
+            'device_id': block | regex_findall('Device ID:\s*(\S+)') | first | default(''),
+            'ip': block | regex_findall('(?:IP|IPv4) [Aa]ddress:\s*(\S+)') | first | default(''),
+            'platform': block | regex_findall('Platform:\s*([^,]+)') | first | default('') | trim,
+            'local_interface': block | regex_findall('Interface:\s*([^,]+)') | first | default('') | trim,
+            'remote_interface': block | regex_findall('Port ID \(outgoing port\):\s*(.+)') | first | default('') | trim}] -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          cdp_neighbor_count: "{{ cdp_neighbors | length }}"
+          cdp_neighbors: "{{ cdp_neighbors }}"
+          outputs: >-
+            {{ dict(show.results | map(attribute='item')
+            | zip(show.results | map(attribute='stdout', default='') | map('default', 'not available', true))) }}

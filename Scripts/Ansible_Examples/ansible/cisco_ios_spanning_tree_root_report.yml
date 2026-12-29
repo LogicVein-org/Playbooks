@@ -1,0 +1,42 @@
+---
+# Report the spanning-tree root for each VLAN (Cisco IOS / IOS-XE)
+#
+# For each VLAN: the root bridge's priority and MAC address, the root cost,
+# and the root port. A VLAN with no root port is one this switch is root for.
+# Set expected_root_mac to flag VLANs whose root is another bridge.
+- name: Report the spanning-tree roots
+  hosts: all
+  gather_facts: false
+  vars:
+    expected_root_mac: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the roots
+      cisco.ios.ios_command:
+        commands: show spanning-tree root
+      register: show
+
+    - name: Read each VLAN
+      ansible.builtin.set_fact:
+        roots: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for vlan, priority, mac, cost, port in show.stdout[0]
+          | regex_findall('(?m)^(VLAN\d+)\s+(\d+)\s+([0-9a-f.]+)\s+(\d+)\s+\d+\s+\d+\s+\d+ *(\S*) *$') -%}
+          {%- set ns.rows = ns.rows + [{'vlan': vlan | regex_replace('^VLAN0*', ''), 'root_priority': priority | int,
+          'root_mac': mac, 'root_cost': cost | int, 'root_port': port, 'this_switch_is_root': not port}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          vlans: "{{ roots }}"
+          root_for_vlans: "{{ roots | selectattr('this_switch_is_root') | map(attribute='vlan') | list }}"
+          unexpected_root_vlans: >-
+            {{ roots | rejectattr('root_mac', 'equalto', expected_root_mac | lower) | map(attribute='vlan') | list
+            if expected_root_mac else [] }}

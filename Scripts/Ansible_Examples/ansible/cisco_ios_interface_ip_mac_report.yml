@@ -1,0 +1,45 @@
+---
+# Report each routed interface's IP and MAC address (Cisco IOS / IOS-XE)
+#
+# Reads `show interfaces` and lists every interface with an IP address:
+# its address, MAC address and state, plus the same as CSV lines
+# (hostname,interface,ip,mac).
+- name: Report interface IP and MAC addresses
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the interfaces
+      cisco.ios.ios_command:
+        commands: show interfaces
+      register: show_int
+
+    - name: Read each interface
+      ansible.builtin.set_fact:
+        rows: >-
+          {%- set ns = namespace(rows=[], cur={}) -%}
+          {%- for line in show_int.stdout[0].splitlines() -%}
+          {%- if line and line[0] != ' ' -%}
+          {%- if ns.cur.get('ip') -%}{%- set ns.rows = ns.rows + [ns.cur] -%}{%- endif -%}
+          {%- set ns.cur = {'interface': line.split()[0], 'state': line.split(' is ', 1)[-1] | trim, 'ip': '', 'mac': ''} -%}
+          {%- elif 'Internet address is' in line -%}
+          {%- set ns.cur = ns.cur | combine({'ip': line.split()[-1]}) -%}
+          {%- elif ' address is ' in line and not ns.cur.get('mac') -%}
+          {%- set ns.cur = ns.cur | combine({'mac': line | regex_findall('address is ([0-9a-fA-F.]+)') | first | default('')}) -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- if ns.cur.get('ip') -%}{%- set ns.rows = ns.rows + [ns.cur] -%}{%- endif -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interfaces: "{{ rows }}"
+          csv: >-
+            {{ rows | map(attribute='interface') | zip(rows | map(attribute='ip'), rows | map(attribute='mac'))
+            | map('join', ',') | map('regex_replace', '^', inventory_hostname ~ ',') | list }}

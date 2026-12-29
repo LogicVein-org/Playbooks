@@ -1,0 +1,50 @@
+---
+# Create a VLAN and add ports (Extreme Networks VOSS / Fabric Engine)
+#
+# Creates port-based VLAN vlan (spanning tree instance 0) named vlan_name
+# if it doesn't exist, adds member ports (e.g. 1/5-1/8,1/10; empty adds
+# none), and saves the configuration.
+- name: Create a VLAN
+  hosts: all
+  gather_facts: false
+  vars:
+    vlan: ""
+    vlan_name: ""
+    ports: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'voss'
+          - vlan is match('^\d+$') and vlan | int >= 2 and vlan | int <= 4059
+          - vlan_name is match('^[\w-]{1,64}$')
+          - ports is match('^[\d/,-]*$')
+        fail_msg: Needs an Extreme Networks VOSS (Fabric Engine) switch, vlan (2-4059), vlan_name, and optional ports
+        quiet: true
+
+    - name: Get the VLANs
+      ansible.netcommon.cli_command:
+        command: show vlan basic
+      register: before
+      check_mode: false
+
+    - name: Work out the lines
+      ansible.builtin.set_fact:
+        exists: "{{ before.stdout is search('(?m)^' ~ vlan ~ '\\s') }}"
+        needed: >-
+          {{ ([] if before.stdout is search('(?m)^' ~ vlan ~ '\s') else ['vlan create ' ~ vlan ~ ' name "' ~ vlan_name ~ '" type port-mstprstp 0'])
+          + (['vlan members add ' ~ vlan ~ ' ' ~ ports] if ports else []) }}
+
+    - name: Configure the VLAN
+      community.network.voss_config:
+        lines: "{{ needed }}"
+        match: none
+        save_when: changed
+      when: needed | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          vlan: "{{ vlan }}"
+          created: "{{ not exists }}"
+          commands: "{{ needed }}"

@@ -1,0 +1,282 @@
+{
+    "versionId": -2,
+    "visualScriptId": "180f9e2a-a42f-50be-9c28-342c4aa8f5ca",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - ASA - Trace a packet",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Trace a packet through the firewall (Cisco ASA)",
+    "nodes": [
+        {
+            "nodeId": "98ccdc62-09c3-5ca4-b7c3-30c2eead042f",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "input_interface": {
+                                "value": "inside"
+                            },
+                            "protocol": {
+                                "value": "tcp"
+                            },
+                            "source_ip": {
+                                "value": ""
+                            },
+                            "source_port": {
+                                "value": "12345"
+                            },
+                            "destination_ip": {
+                                "value": ""
+                            },
+                            "destination_port": {
+                                "value": "443"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "b281cd8d-f6d0-5952-a81a-390b50b5762d",
+                            "name": "input_interface",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "inside",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "b234f3d8-28e0-54bd-8833-e4a7c2928578",
+                            "name": "protocol",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "tcp",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "c32b9573-70b7-5172-8cde-72c2c5f9b2f1",
+                            "name": "source_ip",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "608ba7d6-c51d-516e-9139-0a3217add2f8",
+                            "name": "source_port",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "12345",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "8685f9cb-64bd-5191-bce9-3bb86bb20175",
+                            "name": "destination_ip",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "1240fc65-4371-5ca8-84d3-5277640a4942",
+                            "name": "destination_port",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "443",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "2264ff2e-a52c-55ea-8a18-a49b84aaf3e1",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"asa_packet_tracer.yml\",\n    {\n        \"input_interface\": lvi.get(\"input_interface\", default=\"inside\"),\n        \"protocol\": lvi.get(\"protocol\", default=\"tcp\"),\n        \"source_ip\": lvi.get(\"source_ip\", default=\"\"),\n        \"source_port\": lvi.get(\"source_port\", default=\"12345\"),\n        \"destination_ip\": lvi.get(\"destination_ip\", default=\"\"),\n        \"destination_port\": lvi.get(\"destination_port\", default=\"443\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "59781705-6aa1-56f3-9463-8c6040ecbc51",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Trace a packet through the firewall (Cisco ASA)<br>Runs `packet-tracer` for a simulated packet entering input_interface and returns whether the ASA would allow or drop it, which phase decided, and the drop reason: \"would this flow be allowed?\" without sending traffic.<br>Ansible playbook:<br>• asa_packet_tracer.yml<br>Inputs:<br>• input_interface<br>• protocol<br>• source_ip (required)<br>• source_port<br>• destination_ip (required)<br>• destination_port<br>Returns:<br>• action<br>• allowed<br>• drop_reason<br>• phases<br>• output</span>",
+                "plainText": "Trace a packet through the firewall (Cisco ASA)\nRuns `packet-tracer` for a simulated packet entering input_interface and returns whether the ASA would allow or drop it, which phase decided, and the drop reason: \"would this flow be allowed?\" without sending traffic.\nAnsible playbook:\n• asa_packet_tracer.yml\nInputs:\n• input_interface\n• protocol\n• source_ip (required)\n• source_port\n• destination_ip (required)\n• destination_port\nReturns:\n• action\n• allowed\n• drop_reason\n• phases\n• output"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "27795580-1a45-5f35-9e68-f7f5476fd645",
+            "versionId": 900,
+            "fromNode": "98ccdc62-09c3-5ca4-b7c3-30c2eead042f",
+            "fromHandle": "device",
+            "toNode": "2264ff2e-a52c-55ea-8a18-a49b84aaf3e1",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

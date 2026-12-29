@@ -1,0 +1,335 @@
+{
+    "versionId": -2,
+    "visualScriptId": "2abf29a4-b557-59c5-b9a0-e8e6eed50825",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Add ACL entries",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Add entries to a named extended ACL (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "8a932744-a0c4-553a-bd7c-c840cc909440",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "acl_name": {
+                                "value": ""
+                            },
+                            "entries": {
+                                "value": ""
+                            },
+                            "start_sequence": {
+                                "value": "500"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "dcd4aa8b-8892-5644-8852-41a7e900263a",
+                            "name": "acl_name",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "229f8169-a0b2-5b32-911f-4985d67b575b",
+                            "name": "entries",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "3d2fb8bd-91e5-5fcf-aa3e-906a5c1f1ad5",
+                            "name": "start_sequence",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "500",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "b549e68f-68a2-506d-bc6f-464c814e6f1c",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "8aa8b2ec-2936-553a-817a-ccc658d51ecd",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_add_acl_entries.yml\",\n    {\n        \"acl_name\": lvi.get(\"acl_name\", default=\"\"),\n        \"entries\": lvi.get(\"entries\", default=\"\"),\n        \"start_sequence\": lvi.get(\"start_sequence\", default=\"500\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "be39da00-2f02-5320-b532-ed668d9a1121",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Add entries to a named extended ACL (Cisco IOS / IOS-XE)<br>Adds entries (semicolon-separated ACE text, e.g. \"permit tcp host 10.1.1.10 any eq 443; deny ip host 192.0.2.66 any\") to the extended ACL acl_name, with sequence numbers from start_sequence in steps of 10, so they land in a known place. Entries already in the ACL are skipped.<br>Ansible playbook:<br>• cisco_ios_add_acl_entries.yml<br>Inputs:<br>• acl_name (required)<br>• entries (required)<br>• start_sequence<br>• dry_run (true by default)<br>Returns:<br>• acl_name<br>• added<br>• already_present<br>• commands</span>",
+                "plainText": "Add entries to a named extended ACL (Cisco IOS / IOS-XE)\nAdds entries (semicolon-separated ACE text, e.g. \"permit tcp host 10.1.1.10 any eq 443; deny ip host 192.0.2.66 any\") to the extended ACL acl_name, with sequence numbers from start_sequence in steps of 10, so they land in a known place. Entries already in the ACL are skipped.\nAnsible playbook:\n• cisco_ios_add_acl_entries.yml\nInputs:\n• acl_name (required)\n• entries (required)\n• start_sequence\n• dry_run (true by default)\nReturns:\n• acl_name\n• added\n• already_present\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "811417bb-f046-539d-990c-c40908504b11",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "bd5fc49c-cf11-528f-8890-d6bda79e3a43",
+            "versionId": 900,
+            "fromNode": "8a932744-a0c4-553a-bd7c-c840cc909440",
+            "fromHandle": "device",
+            "toNode": "8aa8b2ec-2936-553a-817a-ccc658d51ecd",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "df19d94f-b3f5-5101-b3dc-774543f4bb84",
+            "versionId": 900,
+            "fromNode": "8aa8b2ec-2936-553a-817a-ccc658d51ecd",
+            "fromHandle": "output",
+            "toNode": "811417bb-f046-539d-990c-c40908504b11",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

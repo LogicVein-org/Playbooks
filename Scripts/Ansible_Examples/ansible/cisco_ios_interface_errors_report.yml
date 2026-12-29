@@ -1,0 +1,62 @@
+---
+# Report interfaces with errors (Cisco IOS / IOS-XE)
+#
+# Reads the counters in `show interfaces` and lists every interface with
+# at least min_errors input errors, CRC errors, output errors or output
+# drops, worst first. Counters accumulate since they were last cleared
+# (cisco_ios_clear_interface_counters.yml).
+- name: Report interface errors
+  hosts: all
+  gather_facts: false
+  vars:
+    min_errors: "1"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the interface counters
+      cisco.ios.ios_command:
+        commands: show interfaces
+      register: show_int
+
+    - name: Read each interface's counters
+      ansible.builtin.set_fact:
+        counters: >-
+          {%- set ns = namespace(rows=[], cur=none) -%}
+          {%- for line in show_int.stdout[0].splitlines() -%}
+          {%- if line and line[0] != ' ' -%}
+          {%- if ns.cur -%}{%- set ns.rows = ns.rows + [ns.cur] -%}{%- endif -%}
+          {%- set ns.cur = {'interface': line.split()[0], 'input_errors': 0, 'crc': 0, 'output_errors': 0, 'output_drops': 0} -%}
+          {%- elif ns.cur -%}
+          {%- set ie = line | regex_findall('(\d+) input errors') -%}
+          {%- set crc = line | regex_findall('(\d+) CRC') -%}
+          {%- set oe = line | regex_findall('(\d+) output errors') -%}
+          {%- set od = line | regex_findall('Total output drops: (\d+)') -%}
+          {%- if ie -%}{%- set ns.cur = ns.cur | combine({'input_errors': ie[0] | int}) -%}{%- endif -%}
+          {%- if crc -%}{%- set ns.cur = ns.cur | combine({'crc': crc[0] | int}) -%}{%- endif -%}
+          {%- if oe -%}{%- set ns.cur = ns.cur | combine({'output_errors': oe[0] | int}) -%}{%- endif -%}
+          {%- if od -%}{%- set ns.cur = ns.cur | combine({'output_drops': od[0] | int}) -%}{%- endif -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- if ns.cur -%}{%- set ns.rows = ns.rows + [ns.cur] -%}{%- endif -%}
+          {{ ns.rows }}
+
+    - name: Pick the interfaces over the threshold
+      ansible.builtin.set_fact:
+        with_errors: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for c in counters -%}
+          {%- set total = c.input_errors + c.output_errors + c.output_drops -%}
+          {%- if total >= min_errors | int -%}{%- set ns.rows = ns.rows + [c | combine({'total': total})] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows | sort(attribute='total', reverse=true) }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interfaces_checked: "{{ counters | length }}"
+          interfaces_with_errors: "{{ with_errors | length }}"
+          errors: "{{ with_errors }}"

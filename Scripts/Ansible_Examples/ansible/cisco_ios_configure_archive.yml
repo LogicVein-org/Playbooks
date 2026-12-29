@@ -1,0 +1,47 @@
+---
+# Turn on configuration archiving (Cisco IOS / IOS-XE)
+#
+# Configures the IOS `archive` feature: a copy of the configuration is
+# kept in path at every `write memory` (and every time_period minutes, if
+# set), up to maximum copies. That enables `configure replace` rollbacks
+# and `show archive` change history on the device itself.
+- name: Configure the configuration archive
+  hosts: all
+  gather_facts: false
+  vars:
+    path: flash:archive/config
+    maximum: "10"
+    time_period: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - path is match('^\w+:\S+$')
+          - maximum | int >= 1 and maximum | int <= 14
+        fail_msg: Needs a Cisco IOS or IOS-XE device, path (e.g. flash:archive/config) and maximum (1-14)
+        quiet: true
+
+    - name: Make the archive directory
+      cisco.ios.ios_command:
+        commands:
+          - command: mkdir {{ path.rsplit('/', 1)[0] }}
+            prompt: Create directory filename
+            answer: ""
+      failed_when: false
+      when: not ansible_check_mode and '/' in path
+
+    - name: Configure the archive
+      cisco.ios.ios_config:
+        parents: archive
+        lines: >-
+          {{ ['path ' ~ path, 'maximum ' ~ maximum | int, 'write-memory']
+          + (['time-period ' ~ time_period | int] if time_period else []) }}
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          path: "{{ path }}"
+          commands: "{{ config.commands | default([]) }}"

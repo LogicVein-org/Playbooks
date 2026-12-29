@@ -1,0 +1,200 @@
+{
+    "versionId": -2,
+    "visualScriptId": "8c7531d8-70ab-5e61-a05e-b75e1ae1199c",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Multi-vendor - Report the software version",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report the software version, model, serial number and uptime (any supported platform except F5)",
+    "nodes": [
+        {
+            "nodeId": "aba2a622-da51-5e00-9721-9798afe9a31d",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {},
+                    "replacements": []
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "eb5095b5-044a-5049-93ac-8d5e93913ea7",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"multi_show_version.yml\",\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "ba4ec1c1-a87b-5946-9acd-63b367204b13",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Report the software version, model, serial number and uptime (any supported platform except F5)<br>Runs the platform's version command and extracts the version, model, serial number and uptime, so devices of every kind can be compared in one report. Fields a platform's command doesn't show are left empty (the &lt;platform&gt;_system_report playbooks read more). F5 BIG-IP isn't covered: use bigip_system_report.<br>Ansible playbook:<br>• multi_show_version.yml<br>Returns:<br>• platform<br>• version<br>• model<br>• serial_number<br>• uptime<br>• show_version</span>",
+                "plainText": "Report the software version, model, serial number and uptime (any supported platform except F5)\nRuns the platform's version command and extracts the version, model, serial number and uptime, so devices of every kind can be compared in one report. Fields a platform's command doesn't show are left empty (the <platform>_system_report playbooks read more). F5 BIG-IP isn't covered: use bigip_system_report.\nAnsible playbook:\n• multi_show_version.yml\nReturns:\n• platform\n• version\n• model\n• serial_number\n• uptime\n• show_version"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "5a3e3176-229b-597b-927f-8e05e1097a51",
+            "versionId": 900,
+            "fromNode": "aba2a622-da51-5e00-9721-9798afe9a31d",
+            "fromHandle": "device",
+            "toNode": "eb5095b5-044a-5049-93ac-8d5e93913ea7",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

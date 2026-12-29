@@ -1,0 +1,309 @@
+{
+    "versionId": -2,
+    "visualScriptId": "4b3f8ca5-62d0-539e-9664-cce6c991ed92",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Install a new IOS-XE image",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Install and activate a new image (Cisco IOS-XE, INSTALL mode)",
+    "nodes": [
+        {
+            "nodeId": "70f1b1c5-26e6-54de-9c70-f5082e376ded",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "image_file": {
+                                "value": "flash:cat9k_iosxe.17.12.04.SPA.bin"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "58821a18-b968-55e8-97f8-fd2cc30813a3",
+                            "name": "image_file",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "flash:cat9k_iosxe.17.12.04.SPA.bin",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "aed97f9c-dd3c-538d-b93a-951884568346",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "33710df0-aa08-57e7-9320-4bbb42374e64",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_xe_install_image.yml\",\n    {\n        \"image_file\": lvi.get(\"image_file\", default=\"flash:cat9k_iosxe.17.12.04.SPA.bin\"),\n    },\n    check=dry_run,\n    diff=True,\n    timeout=1500,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "88211f82-ae88-57db-a018-6f763547da57",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Install and activate a new image (Cisco IOS-XE, INSTALL mode)<br>Runs `install add file &lt;image_file&gt; activate commit prompt-level none`, which reloads the switch, once it boots in INSTALL mode and image_file is in flash. Only the switch closing the session counts as success. A dry run (check mode) runs the checks and installs nothing.<br>Ansible playbook:<br>• cisco_ios_xe_install_image.yml<br>Needs:<br>• SCRIPT_TIMEOUT 30m or more on the sandbox container (default 120s)<br>Inputs:<br>• image_file<br>• dry_run (true by default)<br>Returns:<br>• image_file<br>• install_sent<br>• install_message</span>",
+                "plainText": "Install and activate a new image (Cisco IOS-XE, INSTALL mode)\nRuns `install add file <image_file> activate commit prompt-level none`, which reloads the switch, once it boots in INSTALL mode and image_file is in flash. Only the switch closing the session counts as success. A dry run (check mode) runs the checks and installs nothing.\nAnsible playbook:\n• cisco_ios_xe_install_image.yml\nNeeds:\n• SCRIPT_TIMEOUT 30m or more on the sandbox container (default 120s)\nInputs:\n• image_file\n• dry_run (true by default)\nReturns:\n• image_file\n• install_sent\n• install_message"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "c87e523f-e8c0-5479-bc7f-aad1cc3f3e0d",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "5e074465-8645-532a-be85-5b369200fe32",
+            "versionId": 900,
+            "fromNode": "70f1b1c5-26e6-54de-9c70-f5082e376ded",
+            "fromHandle": "device",
+            "toNode": "33710df0-aa08-57e7-9320-4bbb42374e64",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "9acf6033-aeaf-5107-aaeb-da8d8355b7e1",
+            "versionId": 900,
+            "fromNode": "33710df0-aa08-57e7-9320-4bbb42374e64",
+            "fromHandle": "output",
+            "toNode": "c87e523f-e8c0-5479-bc7f-aad1cc3f3e0d",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

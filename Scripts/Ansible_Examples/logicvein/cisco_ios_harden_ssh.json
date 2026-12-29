@@ -1,0 +1,361 @@
+{
+    "versionId": -2,
+    "visualScriptId": "33b7231b-0012-5517-bdd8-80a34a34d5a6",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Harden SSH",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Harden SSH and login (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "c0b5c2f4-721f-55c3-bda5-088afa74632f",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "ssh_timeout_seconds": {
+                                "value": "60"
+                            },
+                            "ssh_retries": {
+                                "value": "3"
+                            },
+                            "block_seconds": {
+                                "value": "120"
+                            },
+                            "max_failures": {
+                                "value": "5"
+                            },
+                            "window_seconds": {
+                                "value": "60"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "9508e66e-9004-5af2-b54a-ec41bdd21200",
+                            "name": "ssh_timeout_seconds",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "60",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "0812b45d-648e-546b-b8d0-3bfea25f0f6f",
+                            "name": "ssh_retries",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "3",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "dcf6a525-3a87-5111-bcb0-08e8cefed4e5",
+                            "name": "block_seconds",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "120",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "c4d536fe-c0d1-5779-a85c-fc902cae9f5c",
+                            "name": "max_failures",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "5",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "6791a670-6984-5210-80c2-3d9247f54ed7",
+                            "name": "window_seconds",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "60",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "1a5dafcd-93d2-59f8-84cc-78467ed7b814",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "a93c5b34-47f8-5c73-8fda-f244540181f0",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_harden_ssh.yml\",\n    {\n        \"ssh_timeout_seconds\": lvi.get(\"ssh_timeout_seconds\", default=\"60\"),\n        \"ssh_retries\": lvi.get(\"ssh_retries\", default=\"3\"),\n        \"block_seconds\": lvi.get(\"block_seconds\", default=\"120\"),\n        \"max_failures\": lvi.get(\"max_failures\", default=\"5\"),\n        \"window_seconds\": lvi.get(\"window_seconds\", default=\"60\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d51a8ca9-5607-5aa4-b802-b04ea8df4b4b",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Harden SSH and login (Cisco IOS / IOS-XE)<br>Requires SSH version 2, shortens the SSH negotiation timeout, limits authentication retries, and blocks logins for block_seconds after max_failures failures within window_seconds (brute-force protection).<br>Ansible playbook:<br>• cisco_ios_harden_ssh.yml<br>Inputs:<br>• ssh_timeout_seconds<br>• ssh_retries<br>• block_seconds<br>• max_failures<br>• window_seconds<br>• dry_run (true by default)<br>Returns:<br>• commands</span>",
+                "plainText": "Harden SSH and login (Cisco IOS / IOS-XE)\nRequires SSH version 2, shortens the SSH negotiation timeout, limits authentication retries, and blocks logins for block_seconds after max_failures failures within window_seconds (brute-force protection).\nAnsible playbook:\n• cisco_ios_harden_ssh.yml\nInputs:\n• ssh_timeout_seconds\n• ssh_retries\n• block_seconds\n• max_failures\n• window_seconds\n• dry_run (true by default)\nReturns:\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d05e88c0-5c14-57cc-81ce-3a95081cf581",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "50102169-b4c9-5ab2-8da4-e20ca6792489",
+            "versionId": 900,
+            "fromNode": "c0b5c2f4-721f-55c3-bda5-088afa74632f",
+            "fromHandle": "device",
+            "toNode": "a93c5b34-47f8-5c73-8fda-f244540181f0",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "86e0ad0a-3a39-573f-99e8-726948af182c",
+            "versionId": 900,
+            "fromNode": "a93c5b34-47f8-5c73-8fda-f244540181f0",
+            "fromHandle": "output",
+            "toNode": "d05e88c0-5c14-57cc-81ce-3a95081cf581",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

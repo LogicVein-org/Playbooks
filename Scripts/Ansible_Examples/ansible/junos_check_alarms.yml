@@ -1,0 +1,43 @@
+---
+# Check for chassis and system alarms (Juniper Junos)
+#
+# Lists the active chassis and system alarms; each Major alarm (and, with
+# include_minor=true, each Minor one) is a violation.
+- name: Check alarms
+  hosts: all
+  gather_facts: false
+  vars:
+    include_minor: "false"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'junos'
+        fail_msg: Needs a Juniper Junos device
+        quiet: true
+
+    - name: Get the alarms
+      juniper.device.junos_command:
+        commands:
+          - show chassis alarms
+          - show system alarms
+      register: show
+
+    - name: Read the alarms
+      ansible.builtin.set_fact:
+        alarms: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for source, out in [('chassis', show.stdout[0]), ('system', show.stdout[1])] -%}
+          {%- for cls, text in out | regex_findall('(?m)^\S+ \S+ \S+\s+(Major|Minor)\s+(.+?)\s*$') -%}
+          {%- set ns.rows = ns.rows + [{'source': source, 'class': cls, 'description': text}] -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ flagged | length == 0 }}"
+          violations: "{{ flagged | map(attribute='class') | zip(flagged | map(attribute='description')) | map('join', ': ') | list }}"
+          alarms: "{{ alarms }}"
+      vars:
+        flagged: "{{ alarms | selectattr('class', 'in', ['Major', 'Minor'] if include_minor | bool else ['Major']) | list }}"

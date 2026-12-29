@@ -1,0 +1,39 @@
+---
+# Set the SNMP location (Cisco IOS / IOS-XE)
+#
+# Sets `snmp-server location`, saves the configuration, and confirms the
+# device reports the new location.
+- name: Set the SNMP location
+  hosts: all
+  gather_facts: false
+  vars:
+    location: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - location | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and location
+        quiet: true
+
+    - name: Set the location
+      cisco.ios.ios_config:
+        lines:
+          - snmp-server location {{ location }}
+        save_when: changed
+      register: config
+
+    - name: Confirm the location
+      cisco.ios.ios_command:
+        commands: show running-config | include snmp-server location
+        wait_for: result[0] contains {{ location }}
+      register: confirm
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          location: "{{ location }}"
+          confirmation: "{{ (confirm.stdout | default(['(check mode)']))[0] }}"
+          commands: "{{ config.commands | default([]) }}"

@@ -1,0 +1,47 @@
+---
+# Report flash capacity and the images on it (Cisco IOS / IOS-XE)
+#
+# Reads `dir <filesystem>` and returns the total, free and used space in MB,
+# the percentage used, and the .bin images, which the LogicVein Playbook
+# stores in the device's custom fields. Fails if the output has no total
+# and free bytes, so the custom fields aren't overwritten with zeros.
+- name: Report flash capacity
+  hosts: all
+  gather_facts: false
+  vars:
+    filesystem: "flash:"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: List the file system
+      cisco.ios.ios_command:
+        commands: dir {{ filesystem }}
+      register: dir_out
+
+    - name: Check the output has the sizes
+      ansible.builtin.assert:
+        that:
+          - dir_out.stdout[0] is search('[1-9]\d* bytes total')
+          - dir_out.stdout[0] is search('\d+ bytes free')
+        fail_msg: "Couldn't read the total and free bytes from dir {{ filesystem }}"
+        quiet: true
+
+    - name: Read the sizes
+      ansible.builtin.set_fact:
+        total_bytes: "{{ dir_out.stdout[0] | regex_findall('(\\d+) bytes total') | first | default(0) | int }}"
+        free_bytes: "{{ dir_out.stdout[0] | regex_findall('(\\d+) bytes free') | first | default(0) | int }}"
+        bin_files: "{{ dir_out.stdout[0] | regex_findall('(?m)(\\S+\\.bin)\\s*$') }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          filesystem: "{{ filesystem }}"
+          total_mb: "{{ (total_bytes | int / 1048576) | round(1) }}"
+          free_mb: "{{ (free_bytes | int / 1048576) | round(1) }}"
+          used_mb: "{{ ((total_bytes | int - free_bytes | int) / 1048576) | round(1) }}"
+          used_percent: "{{ ((total_bytes | int - free_bytes | int) * 100 / (total_bytes | int)) | round(1) }}"
+          bin_files: "{{ bin_files | join(', ') }}"

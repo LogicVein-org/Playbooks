@@ -1,0 +1,42 @@
+---
+# Check MLAG health (Arista EOS)
+#
+# Reads `show mlag` as JSON and checks that MLAG is active and connected,
+# the peer link and local interface are up, and no MLAG ports are
+# active-partial or inactive. Each problem is a violation.
+- name: Check MLAG health
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'eos'
+        fail_msg: Needs an Arista EOS device
+        quiet: true
+
+    - name: Get the MLAG state
+      arista.eos.eos_command:
+        commands:
+          - command: show mlag
+            output: json
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          state: "{{ mlag.state | default('') }}"
+          negotiation_status: "{{ mlag.negStatus | default('') }}"
+          peer_link_status: "{{ mlag.peerLinkStatus | default('') }}"
+          mlag_ports: "{{ mlag.mlagPorts | default({}) }}"
+      vars:
+        mlag: "{{ show.stdout[0] }}"
+        problems: >-
+          {{ ([] if mlag.state | default('') == 'active' else ['MLAG state is ' ~ mlag.state | default('unknown')])
+          + ([] if mlag.negStatus | default('') == 'connected' else ['MLAG negotiation is ' ~ mlag.negStatus | default('unknown')])
+          + ([] if mlag.peerLinkStatus | default('') == 'up' else ['MLAG peer link is ' ~ mlag.peerLinkStatus | default('unknown')])
+          + ([] if mlag.localIntfStatus | default('') == 'up' else ['MLAG local interface is ' ~ mlag.localIntfStatus | default('unknown')])
+          + ([(mlag.mlagPorts['Active-partial'] ~ ' MLAG ports are active-partial')]
+             if mlag.mlagPorts['Active-partial'] | default(0) | int > 0 else [])
+          + ([(mlag.mlagPorts['Inactive'] ~ ' MLAG ports are inactive')] if mlag.mlagPorts['Inactive'] | default(0) | int > 0 else []) }}

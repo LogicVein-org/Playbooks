@@ -1,0 +1,48 @@
+---
+# Check port-channel members (Cisco NX-OS)
+#
+# Reads `show port-channel summary` and flags every port-channel that isn't
+# up and every member that isn't bundled (P): down (D), suspended (s),
+# individual (I) or hot-standby (H).
+- name: Check port-channels
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'nxos'
+        fail_msg: Needs a Cisco NX-OS device
+        quiet: true
+
+    - name: Get the port-channels
+      cisco.nxos.nxos_command:
+        commands: show port-channel summary
+      register: show
+
+    - name: Read each port-channel
+      ansible.builtin.set_fact:
+        channels: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for group, name, flags, members in show.stdout[0]
+          | regex_findall('(?m)^(\d+)\s+(Po\d+)\((\w+)\)\s+\S+\s+\S+\s*(.*)$') -%}
+          {%- set ns.rows = ns.rows + [{'port_channel': name, 'flags': flags,
+          'members': members | regex_findall('(\S+)\((\w+)\)')}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          port_channels: "{{ channels }}"
+      vars:
+        problems: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for c in channels -%}
+          {%- if 'U' not in c.flags -%}{%- set ns.rows = ns.rows + [c.port_channel ~ ' is down (' ~ c.flags ~ ')'] -%}{%- endif -%}
+          {%- for member, flag in c.members if flag != 'P' -%}
+          {%- set ns.rows = ns.rows + [c.port_channel ~ ' member ' ~ member ~ ' is ' ~ flag] -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {{ ns.rows }}

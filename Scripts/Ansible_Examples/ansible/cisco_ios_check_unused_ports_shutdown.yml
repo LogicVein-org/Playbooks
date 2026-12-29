@@ -1,0 +1,35 @@
+---
+# Check that unconnected ports are shut down (Cisco IOS / IOS-XE)
+#
+# Every port that is "notconnect" should be administratively shut down
+# ("disabled"), so nobody can plug in and get on the network. Ports whose
+# names match exclude_pattern (uplinks, say) are skipped.
+- name: Check unconnected ports are shut down
+  hosts: all
+  gather_facts: false
+  vars:
+    exclude_pattern: ^(Te|Twe|Fo|Hu|Ap|Po)
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the port status
+      cisco.ios.ios_command:
+        commands: show interfaces status
+      register: show
+
+    - name: Find the open ports
+      ansible.builtin.set_fact:
+        open_ports: >-
+          {{ show.stdout[0] | regex_findall('(?m)^(\S+)\s.*?\snotconnect\s') | reject('search', exclude_pattern) | list
+          if exclude_pattern else show.stdout[0] | regex_findall('(?m)^(\S+)\s.*?\snotconnect\s') }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ open_ports | length == 0 }}"
+          violations: "{{ open_ports | map('regex_replace', '$', ' is not connected but not shut down') | list }}"
+          disabled_ports: "{{ show.stdout[0] | regex_findall('(?m)^(\\S+)\\s.*?\\sdisabled\\s') | length }}"

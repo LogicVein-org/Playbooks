@@ -1,0 +1,26 @@
+---
+# Export the configuration as text (MikroTik RouterOS)
+#
+# Returns `/export terse` (passwords and keys are hidden by default on
+# RouterOS 7) and counts its lines, for comparing routers or reviewing a
+# change alongside LogicVein's backups.
+- name: Export the configuration
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'routeros'
+        fail_msg: Needs a MikroTik RouterOS device
+        quiet: true
+
+    - name: Export
+      community.routeros.command:
+        commands: /export terse
+      register: export
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          line_count: "{{ export.stdout[0].splitlines() | reject('match', '#') | select | list | length }}"
+          config: "{{ export.stdout[0] }}"

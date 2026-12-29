@@ -1,0 +1,52 @@
+---
+# Set the NTP servers (ArubaOS-Switch / HP ProCurve, 16.x)
+#
+# Makes NTP the time source with exactly ntp_servers (comma-separated IP
+# addresses): adds the missing servers, removes others, turns NTP on, and
+# saves the configuration.
+- name: Set the NTP servers
+  hosts: all
+  gather_facts: false
+  vars:
+    ntp_servers: 10.50.10.1,10.50.10.2
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'arubaoss'
+          - ntp_servers is match('^[\d.]+(,[\d.]+)*$')
+        fail_msg: Needs an ArubaOS-Switch (ProCurve) device, and ntp_servers (comma-separated IPv4 addresses)
+        quiet: true
+
+    - name: Get the running configuration
+      ansible.netcommon.cli_command:
+        command: show running-config
+      register: before
+      check_mode: false
+
+    - name: Work out the changes
+      ansible.builtin.set_fact:
+        servers_before: "{{ before.stdout | regex_findall('(?m)^ntp server (?:ip-address )?(\\S+)') }}"
+        servers_after: "{{ ntp_servers.split(',') }}"
+        ntp_on: "{{ before.stdout is search('(?m)^timesync ntp') and before.stdout is search('(?m)^ntp enable') }}"
+
+    - name: Work out the commands
+      ansible.builtin.set_fact:
+        needed: >-
+          {{ (servers_before | reject('in', servers_after) | map('regex_replace', '^', 'no ntp server ') | list)
+          + (servers_after | reject('in', servers_before) | map('regex_replace', '^', 'ntp server ') | map('regex_replace', '$', ' iburst') | list)
+          + ([] if ntp_on else ['timesync ntp', 'ntp unicast', 'ntp enable']) }}
+
+    - name: Set the servers
+      arubanetworks.aos_switch.arubaoss_config:
+        lines: "{{ needed }}"
+        match: none
+        save_when: changed
+      when: needed | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          servers_before: "{{ servers_before }}"
+          servers_after: "{{ servers_after }}"
+          commands: "{{ needed }}"

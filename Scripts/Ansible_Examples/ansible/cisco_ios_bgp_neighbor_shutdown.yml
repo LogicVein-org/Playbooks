@@ -1,0 +1,61 @@
+---
+# Shut down or re-enable a BGP neighbor (Cisco IOS / IOS-XE)
+#
+# For maintenance: operation=shutdown administratively shuts the session to
+# neighbor (traffic moves to other paths), operation=enable brings it back.
+# The session's state before and after is returned.
+- name: Shut down or enable a BGP neighbor
+  hosts: all
+  gather_facts: false
+  vars:
+    neighbor: ""
+    operation: shutdown
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - neighbor is match('^[\d.:a-fA-F]+$')
+          - operation in ['shutdown', 'enable']
+        fail_msg: Needs a Cisco IOS or IOS-XE device, neighbor (an address), and operation shutdown or enable
+        quiet: true
+
+    - name: Get the BGP process and the neighbor
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | include ^router bgp
+          - show ip bgp summary | include ^{{ neighbor }}
+      register: before
+      check_mode: false
+
+    - name: Refuse an unknown neighbor
+      ansible.builtin.assert:
+        that:
+          - before.stdout[0] is search('router bgp \d+')
+          - before.stdout[1] is search(neighbor | regex_escape)
+        fail_msg: BGP isn't running, or {{ neighbor }} isn't a neighbor
+        quiet: true
+
+    - name: Change the neighbor
+      cisco.ios.ios_config:
+        parents: "{{ before.stdout[0].splitlines() | select('match', 'router bgp') | first }}"
+        lines:
+          - "{{ ('no ' if operation == 'enable' else '') ~ 'neighbor ' ~ neighbor ~ ' shutdown' }}"
+        match: none
+        save_when: changed
+      register: config
+
+    - name: Get the neighbor after
+      cisco.ios.ios_command:
+        commands: show ip bgp summary | include ^{{ neighbor }}
+      register: after
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          neighbor: "{{ neighbor }}"
+          operation: "{{ operation }}"
+          before: "{{ before.stdout[1] | trim }}"
+          after: "{{ (after.stdout | default(['(check mode)']))[0] | trim }}"
+          commands: "{{ config.commands | default([]) }}"

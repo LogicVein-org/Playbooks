@@ -1,0 +1,51 @@
+---
+# Find which port a MAC address is on (Cisco IOS / IOS-XE)
+#
+# Looks mac_address up (any common format) in the MAC address table and
+# returns its VLAN and port. If that port leads to another Cisco device
+# (a CDP neighbor), the neighbor is returned too, so you know where to look
+# next.
+- name: Find a MAC address
+  hosts: all
+  gather_facts: false
+  vars:
+    mac_address: ""
+  tasks:
+    - name: Normalize the MAC address
+      ansible.builtin.set_fact:
+        mac_hex: "{{ mac_address | lower | regex_replace('[^0-9a-f]', '') }}"
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - mac_hex | length == 12
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and mac_address (e.g. 0050.56b3.1234 or 00:50:56:B3:12:34)
+        quiet: true
+
+    - name: Look the address up
+      cisco.ios.ios_command:
+        commands: show mac address-table address {{ mac_hex[0:4] }}.{{ mac_hex[4:8] }}.{{ mac_hex[8:12] }}
+      register: show_mac
+
+    - name: Read the entries
+      ansible.builtin.set_fact:
+        entries: "{{ show_mac.stdout[0] | regex_findall('(?m)^\\s*(\\d+)\\s+[0-9a-f.]{14}\\s+(\\S+)\\s+(\\S+)\\s*$') }}"
+
+    - name: Ask CDP what is on that port
+      cisco.ios.ios_command:
+        commands: show cdp neighbors {{ entries[0][2] }} detail
+      register: show_cdp
+      failed_when: false
+      when: entries | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          mac_address: "{{ mac_hex[0:4] }}.{{ mac_hex[4:8] }}.{{ mac_hex[8:12] }}"
+          found: "{{ entries | length > 0 }}"
+          vlan: "{{ entries[0][0] if entries else '' }}"
+          port: "{{ entries[0][2] if entries else '' }}"
+          entry_type: "{{ entries[0][1] | lower if entries else '' }}"
+          next_device: "{{ (show_cdp.stdout | default(['']))[0] | regex_findall('Device ID:\\s*(\\S+)') | first | default('') }}"
+          next_device_ip: "{{ (show_cdp.stdout | default(['']))[0] | regex_findall('IP(?:v4)? [Aa]ddress:\\s*(\\S+)') | first | default('') }}"

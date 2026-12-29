@@ -1,0 +1,335 @@
+{
+    "versionId": -2,
+    "visualScriptId": "731707c0-8ae8-581d-a168-fd14e5df858c",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Junos - Apply a confirmed commit",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Apply set commands with an automatic rollback (Juniper Junos, NETCONF)",
+    "nodes": [
+        {
+            "nodeId": "d6fa223c-f00a-5112-b5be-0550a71569a7",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "set_commands": {
+                                "value": ""
+                            },
+                            "confirm_minutes": {
+                                "value": "10"
+                            },
+                            "comment": {
+                                "value": "Change by LogicVein (commit confirmed)"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "0cc79407-195d-51de-b856-a6df2517d8e1",
+                            "name": "set_commands",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "0d61c156-9c0c-5a7a-b94b-638e68267731",
+                            "name": "confirm_minutes",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "10",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "3f1734aa-e356-56b6-91b2-5319f4a2828b",
+                            "name": "comment",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "Change by LogicVein (commit confirmed)",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "ecfe113d-76fe-5e6f-919b-6ae22fd894e8",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "2c1ff5b5-1c0e-5688-8c05-124115f44b72",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"junos_commit_confirmed.yml\",\n    {\n        \"set_commands\": lvi.get(\"set_commands\", default=\"\"),\n        \"confirm_minutes\": lvi.get(\"confirm_minutes\", default=\"10\"),\n        \"comment\": lvi.get(\"comment\", default=\"Change by LogicVein (commit confirmed)\"),\n    },\n    check=dry_run,\n    diff=True,\n    connection=\"ansible.netcommon.netconf\",\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "3f5dd5a4-5a13-57d6-8ab7-b1ac7df8e4d7",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Apply set commands with an automatic rollback (Juniper Junos, NETCONF)<br>Applies set_commands (semicolon-separated `set`/`delete` statements) with `commit confirmed`: unless junos_confirm_commit.yml confirms the commit within confirm_minutes, Junos rolls it back on its own. A safe way to change something that could cut off access. Needs the NETCONF connection.<br>Ansible playbook:<br>• junos_commit_confirmed.yml<br>Needs:<br>• ncclient in the sandbox, NETCONF enabled on the device<br>Inputs:<br>• set_commands (required)<br>• confirm_minutes<br>• comment<br>• dry_run (true by default)<br>Returns:<br>• statements<br>• rolls_back_in_minutes<br>• diff</span>",
+                "plainText": "Apply set commands with an automatic rollback (Juniper Junos, NETCONF)\nApplies set_commands (semicolon-separated `set`/`delete` statements) with `commit confirmed`: unless junos_confirm_commit.yml confirms the commit within confirm_minutes, Junos rolls it back on its own. A safe way to change something that could cut off access. Needs the NETCONF connection.\nAnsible playbook:\n• junos_commit_confirmed.yml\nNeeds:\n• ncclient in the sandbox, NETCONF enabled on the device\nInputs:\n• set_commands (required)\n• confirm_minutes\n• comment\n• dry_run (true by default)\nReturns:\n• statements\n• rolls_back_in_minutes\n• diff"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "48d62cab-2e92-5ff6-9b8c-4ee29d76b92d",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "113c4dbf-5c3d-5580-b677-1acdf23ec0ab",
+            "versionId": 900,
+            "fromNode": "d6fa223c-f00a-5112-b5be-0550a71569a7",
+            "fromHandle": "device",
+            "toNode": "2c1ff5b5-1c0e-5688-8c05-124115f44b72",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "9009d786-f479-52bb-9326-0cc40941f549",
+            "versionId": 900,
+            "fromNode": "2c1ff5b5-1c0e-5688-8c05-124115f44b72",
+            "fromHandle": "output",
+            "toNode": "48d62cab-2e92-5ff6-9b8c-4ee29d76b92d",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

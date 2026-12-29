@@ -1,0 +1,42 @@
+---
+# Apply set commands with an automatic rollback (Juniper Junos, NETCONF)
+#
+# Applies set_commands (semicolon-separated `set`/`delete` statements) with
+# `commit confirmed`: unless junos_confirm_commit.yml confirms the commit
+# within confirm_minutes, Junos rolls it back on its own. A safe way to
+# change something that could cut off access. Needs the NETCONF connection.
+- name: Apply a confirmed commit
+  hosts: all
+  gather_facts: false
+  vars:
+    set_commands: ""
+    confirm_minutes: "10"
+    comment: Change by LogicVein (commit confirmed)
+  tasks:
+    - name: Parse the commands
+      ansible.builtin.set_fact:
+        statements: "{{ set_commands.split(';') | map('trim') | reject('equalto', '') | list }}"
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'junos'
+          - statements | length > 0
+          - statements | reject('match', '(set|delete|deactivate|activate) ') | list | length == 0
+          - confirm_minutes | int >= 1 and confirm_minutes | int <= 60
+        fail_msg: Needs a Juniper Junos device, set_commands (set/delete statements) and confirm_minutes (1-60)
+        quiet: true
+
+    - name: Commit confirmed
+      juniper.device.junos_config:
+        lines: "{{ statements }}"
+        confirm: "{{ confirm_minutes | int }}"
+        comment: "{{ comment }}"
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          statements: "{{ statements }}"
+          rolls_back_in_minutes: "{{ confirm_minutes | int if config is changed else 0 }}"
+          diff: "{{ config.diff.prepared | default('') }}"

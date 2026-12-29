@@ -1,0 +1,77 @@
+---
+# Bounce an interface: shut it down and bring it back up (Cisco IOS / IOS-XE)
+#
+# Shuts interface_name down, waits pause_seconds, and brings it back up,
+# checking each step. It refuses an interface that is already shut down
+# (it may be off on purpose) and the one Ansible connects through.
+- name: Bounce an interface
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    pause_seconds: "5"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+          - pause_seconds | int >= 0 and pause_seconds | int <= 30
+        fail_msg: Needs a Cisco IOS or IOS-XE device, interface_name, and pause_seconds of 0-30
+        quiet: true
+
+    - name: Get the interfaces
+      cisco.ios.ios_command:
+        commands:
+          - show ip interface brief
+          - show interfaces {{ interface_name }}
+      register: before
+      check_mode: false
+
+    - name: Refuse the management interface, or one already shut down
+      ansible.builtin.assert:
+        that:
+          - before.stdout[1] is not search('administratively down')
+          - >-
+            not (before.stdout[0] | regex_findall('(?m)^(\S+)\s+' ~ (ansible_host | regex_escape) ~ '\s')
+            | map('lower') | select('equalto', interface_name | lower) | list)
+        fail_msg: "{{ interface_name }} is shut down already, or carries {{ ansible_host }}, the address Ansible connects to"
+        quiet: true
+
+    - name: Shut the interface down
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - shutdown
+
+    - name: Confirm the interface is down
+      cisco.ios.ios_command:
+        commands: show interfaces {{ interface_name }}
+        wait_for: result[0] contains administratively down
+      when: not ansible_check_mode
+
+    - name: Wait before bringing it up
+      ansible.builtin.pause:
+        seconds: "{{ pause_seconds | int }}"
+      when: not ansible_check_mode
+
+    - name: Bring the interface up
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - no shutdown
+
+    - name: Confirm the interface is up
+      cisco.ios.ios_command:
+        commands: show interfaces {{ interface_name }}
+        wait_for: result[0] contains "line protocol is up"
+        retries: 6
+        interval: 5
+      register: after
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          state_after: "{{ (after.stdout | default(['(check mode)']))[0].splitlines() | first }}"

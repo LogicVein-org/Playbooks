@@ -1,0 +1,55 @@
+---
+# Turn on PortFast and BPDU Guard on access ports (Cisco IOS / IOS-XE)
+#
+# Adds `spanning-tree portfast` and `spanning-tree bpduguard enable` to
+# every access port that lacks them (trunks and routed ports are left
+# alone), fixing what cisco_ios_check_access_port_protection.yml flags.
+- name: Enable PortFast and BPDU Guard
+  hosts: all
+  gather_facts: false
+  vars:
+    exclude_interfaces: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the interface configuration
+      cisco.ios.ios_command:
+        commands: show running-config | section ^interface
+      register: show
+      check_mode: false
+
+    - name: Split the configuration into interfaces
+      ansible.builtin.set_fact:
+        blocks: "{{ ('\n' ~ show.stdout[0]).split('\ninterface ')[1:] }}"
+
+    - name: Find the access ports missing protection
+      ansible.builtin.set_fact:
+        targets: >-
+          {{ blocks
+          | select('search', 'switchport mode access')
+          | reject('search', 'spanning-tree bpduguard enable')
+          | map('split') | map('first')
+          | reject('in', exclude_interfaces.split(',') | map('trim') | list) | list }}
+
+    - name: Protect each port
+      cisco.ios.ios_config:
+        parents: interface {{ item }}
+        lines:
+          - spanning-tree portfast
+          - spanning-tree bpduguard enable
+      loop: "{{ targets }}"
+      register: config
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          ports_changed: "{{ targets }}"

@@ -1,0 +1,53 @@
+---
+# Look up the route to a destination (any supported platform)
+#
+# Shows which route the device would use for destination (in vrf, if set):
+# the matching prefix, protocol and next hop, from the platform's route
+# lookup command.
+- name: Look up a route
+  hosts: all
+  gather_facts: false
+  vars:
+    destination: ""
+    vrf: ""
+  tasks:
+    - name: Pick the command for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        route_commands:
+          ios: "show ip route {vrf}{dest}"
+          nxos: "show ip route {dest}{vrf}"
+          eos: "show ip route {vrf}{dest}"
+          asa: "show route {dest}"
+          junos: "show route {dest} best{vrf}"
+          routeros: "/ip route print detail where {dest} in dst-address"
+        vrf_syntax:
+          ios: "vrf {} "
+          nxos: " vrf {}"
+          eos: "vrf {} "
+          junos: " table {}.inet.0"
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - platform in route_commands
+          - destination is match('^\d+\.\d+\.\d+\.\d+(/\d+)?$')
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook, or destination isn't an IPv4 address"
+        quiet: true
+
+    - name: Look the route up
+      ansible.netcommon.cli_command:
+        command: >-
+          {{ route_commands[platform] | replace('{dest}', destination)
+          | replace('{vrf}', vrf_syntax[platform] | default('') | replace('{}', vrf) if vrf else '') }}
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          destination: "{{ destination }}"
+          found: >-
+            {{ show.stdout is not search('(?i)not in table|network not in|% ?(Subnet|Network) not in|no matching route')
+            and show.stdout | trim | length > 0 }}
+          next_hops: "{{ show.stdout | regex_findall('(?:via|to|gateway=|Next hop:?|\\*)\\s*(\\d+\\.\\d+\\.\\d+\\.\\d+)') | unique }}"
+          output: "{{ show.stdout }}"

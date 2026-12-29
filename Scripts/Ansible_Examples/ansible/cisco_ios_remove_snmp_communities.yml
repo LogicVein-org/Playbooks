@@ -1,0 +1,46 @@
+---
+# Remove SNMP communities by name (Cisco IOS / IOS-XE)
+#
+# Removes the SNMPv1/v2c communities named in communities (by default the
+# well-known public and private). Make sure your monitoring doesn't use them
+# first. The configuration is read without logging it.
+- name: Remove SNMP communities
+  hosts: all
+  gather_facts: false
+  vars:
+    communities: public,private
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - communities | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and communities
+        quiet: true
+
+    - name: Get the communities
+      cisco.ios.ios_command:
+        commands: show running-config | include ^snmp-server community
+      register: show
+      check_mode: false
+      no_log: true
+
+    - name: Find the ones to remove
+      ansible.builtin.set_fact:
+        to_remove: >-
+          {{ show.stdout[0] | regex_findall('(?m)^snmp-server community (\S+)')
+          | select('in', communities.split(',') | map('trim') | list) | list }}
+      no_log: true
+
+    - name: Remove them
+      cisco.ios.ios_config:
+        lines: "{{ to_remove | map('regex_replace', '^', 'no snmp-server community ') | list }}"
+        match: none
+        save_when: changed
+      when: to_remove | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          removed_count: "{{ to_remove | length }}"
+          communities_left: "{{ show.stdout[0] | regex_findall('(?m)^snmp-server community') | length - to_remove | length }}"

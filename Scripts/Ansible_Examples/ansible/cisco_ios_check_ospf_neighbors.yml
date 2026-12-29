@@ -1,0 +1,49 @@
+---
+# Check OSPF adjacencies (Cisco IOS / IOS-XE)
+#
+# Flags each OSPF neighbor that isn't FULL (2WAY with a DROTHER on a
+# broadcast segment is normal and passes), and a neighbor count below
+# min_neighbors.
+- name: Check OSPF neighbors
+  hosts: all
+  gather_facts: false
+  vars:
+    min_neighbors: "1"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the OSPF neighbors
+      cisco.ios.ios_command:
+        commands: show ip ospf neighbor
+      register: show
+
+    - name: Read the neighbors
+      ansible.builtin.set_fact:
+        neighbors: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for rid, state, address, iface in show.stdout[0]
+          | regex_findall('(?m)^(\d+\.\d+\.\d+\.\d+)\s+\d+\s+(\w+/(?:\s*-|\S*))\s+\S+\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)') -%}
+          {%- set ns.rows = ns.rows + [{'router_id': rid, 'state': state | regex_replace('\s', ''), 'address': address, 'interface': iface}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ violations | length == 0 }}"
+          violations: "{{ violations }}"
+          neighbors: "{{ neighbors }}"
+      vars:
+        violations: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for n in neighbors if not (n.state is match('FULL') or n.state is match('2WAY/DROTHER')) -%}
+          {%- set ns.rows = ns.rows + [n.router_id ~ ' on ' ~ n.interface ~ ' is ' ~ n.state] -%}
+          {%- endfor -%}
+          {%- if neighbors | length < min_neighbors | int -%}
+          {%- set ns.rows = ns.rows + [neighbors | length ~ ' OSPF neighbors, expected at least ' ~ min_neighbors] -%}
+          {%- endif -%}
+          {{ ns.rows }}

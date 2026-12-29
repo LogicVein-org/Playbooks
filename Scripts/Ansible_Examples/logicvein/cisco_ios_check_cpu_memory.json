@@ -1,0 +1,368 @@
+{
+    "versionId": -2,
+    "visualScriptId": "7a11821a-1433-5291-805e-31ed5bed122b",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Check CPU and memory",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Check CPU and memory use (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "efdd529b-7623-56aa-a667-c929f898fea0",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "max_cpu_percent": {
+                                "value": "80"
+                            },
+                            "max_memory_percent": {
+                                "value": "85"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "b262796e-b154-5ce1-9d3e-a093a11e5e2d",
+                            "name": "max_cpu_percent",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "80",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "9e1d13e0-9e97-57f8-9ae2-8e9c8968c5d7",
+                            "name": "max_memory_percent",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "85",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "42679405-201e-5f3e-afc4-add463f5c382",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_check_cpu_memory.yml\",\n    {\n        \"max_cpu_percent\": lvi.get(\"max_cpu_percent\", default=\"80\"),\n        \"max_memory_percent\": lvi.get(\"max_memory_percent\", default=\"85\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "9b667818-adbd-5d41-b751-ce93a10a2772",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Check CPU and memory use (Cisco IOS / IOS-XE)<br>Flags a five-minute CPU average above max_cpu_percent, or processor memory use above max_memory_percent, and returns the busiest processes. Fails, with no compliance result, if the output has no five-minute CPU average or processor pool figures to check.<br>Ansible playbook:<br>• cisco_ios_check_cpu_memory.yml<br>Inputs:<br>• max_cpu_percent<br>• max_memory_percent<br>Returns:<br>• compliant<br>• violations<br>• cpu_five_seconds_percent<br>• cpu_five_minutes_percent<br>• memory_used_percent<br>• top_processes_5min<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Check CPU and memory use (Cisco IOS / IOS-XE)\nFlags a five-minute CPU average above max_cpu_percent, or processor memory use above max_memory_percent, and returns the busiest processes. Fails, with no compliance result, if the output has no five-minute CPU average or processor pool figures to check.\nAnsible playbook:\n• cisco_ios_check_cpu_memory.yml\nInputs:\n• max_cpu_percent\n• max_memory_percent\nReturns:\n• compliant\n• violations\n• cpu_five_seconds_percent\n• cpu_five_minutes_percent\n• memory_used_percent\n• top_processes_5min\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "53307a11-a7dd-5fcf-a755-d0d631d06b74",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "7b3e4748-2258-56d2-b0ac-67360b520d49",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Check CPU and memory: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "ddb6c506-eadd-5e44-b449-8568af0e123e",
+            "versionId": 900,
+            "fromNode": "efdd529b-7623-56aa-a667-c929f898fea0",
+            "fromHandle": "device",
+            "toNode": "42679405-201e-5f3e-afc4-add463f5c382",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "1b285882-b22f-5971-8cad-c237d5e61059",
+            "versionId": 900,
+            "fromNode": "42679405-201e-5f3e-afc4-add463f5c382",
+            "fromHandle": "output",
+            "toNode": "53307a11-a7dd-5fcf-a755-d0d631d06b74",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "b7ebd5df-6df4-58e5-af3b-bb5bc904a865",
+            "versionId": 900,
+            "fromNode": "53307a11-a7dd-5fcf-a755-d0d631d06b74",
+            "fromHandle": "matches",
+            "toNode": "7b3e4748-2258-56d2-b0ac-67360b520d49",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

@@ -1,0 +1,45 @@
+---
+# Check a switch stack's members (Cisco Catalyst)
+#
+# Every stack member should be Ready, and there should be expected_members
+# of them (if set). Reports each member's role, MAC address and state.
+- name: Check stack health
+  hosts: all
+  gather_facts: false
+  vars:
+    expected_members: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the stack members
+      cisco.ios.ios_command:
+        commands: show switch
+      register: show
+
+    - name: Read the members
+      ansible.builtin.set_fact:
+        members: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for num, role, mac, state in show.stdout[0]
+          | regex_findall('(?m)^\*?\s*(\d+)\s+(Active|Standby|Member)\s+([0-9a-f.]{14})\s+\d+\s+\S+\s+(.+?)\s*$') -%}
+          {%- set ns.rows = ns.rows + [{'switch': num | int, 'role': role, 'mac': mac, 'state': state}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ violations | length == 0 }}"
+          violations: "{{ violations }}"
+          members: "{{ members }}"
+      vars:
+        violations: >-
+          {{ members | rejectattr('state', 'equalto', 'Ready')
+          | map(attribute='switch') | map('string') | map('regex_replace', '^', 'Switch ')
+          | map('regex_replace', '$', ' is not Ready') | list
+          + (['Expected ' ~ expected_members ~ ' members, found ' ~ members | length]
+             if expected_members and members | length != expected_members | int else []) }}

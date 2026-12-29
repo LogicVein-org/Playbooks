@@ -1,0 +1,63 @@
+---
+# Assign a VLAN to an access port (Cisco IOS / IOS-XE)
+#
+# Puts interface_name in vlan, if the port is an access port (or a dynamic
+# port operating as one) and the VLAN exists. Trunk ports are refused.
+- name: Assign a VLAN to an access port
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    vlan: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+          - vlan | int > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, interface_name, and vlan
+        quiet: true
+
+    - name: Get the port and VLAN state
+      cisco.ios.ios_command:
+        commands:
+          - show interfaces {{ interface_name }} switchport
+          - show vlan brief
+      register: before
+      check_mode: false
+
+    - name: Read the port mode
+      ansible.builtin.set_fact:
+        admin_mode: "{{ before.stdout[0] | regex_findall('Administrative Mode: (.+)') | first | default('') | trim }}"
+        oper_mode: "{{ before.stdout[0] | regex_findall('Operational Mode: (.+)') | first | default('') | trim }}"
+        vlan_before: "{{ before.stdout[0] | regex_findall('Access Mode VLAN: (\\d+)') | first | default('') }}"
+        vlan_ids: "{{ before.stdout[1] | regex_findall('(?m)^(\\d+)\\s') }}"
+
+    - name: Refuse anything but an access port, or a missing VLAN
+      ansible.builtin.assert:
+        that:
+          - admin_mode in ['static access', 'dynamic desirable', 'dynamic auto']
+          - oper_mode is search('access|down')
+          - (vlan | int | string) in vlan_ids
+        fail_msg: >-
+          {{ interface_name }} must be an access port (it is {{ admin_mode }}, operating as {{ oper_mode }}),
+          and VLAN {{ vlan }} must exist
+        quiet: true
+
+    - name: Set the access VLAN
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - switchport mode access
+          - switchport access vlan {{ vlan | int }}
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          vlan_before: "{{ vlan_before }}"
+          vlan_after: "{{ vlan | int }}"
+          commands: "{{ config.commands | default([]) }}"

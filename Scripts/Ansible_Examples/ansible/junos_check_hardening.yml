@@ -1,0 +1,54 @@
+---
+# Check a Junos device against a hardening baseline (Juniper Junos)
+#
+# Checks the configuration (in set form) for: no Telnet, FTP or plain-HTTP
+# management, SSH root login denied, remote syslog, NTP, a login banner,
+# no default SNMP communities, and an idle timeout on login classes. Each
+# failed check is a violation; list check IDs in skip_checks to leave them
+# out.
+- name: Check the hardening baseline
+  hosts: all
+  gather_facts: false
+  vars:
+    skip_checks: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'junos'
+        fail_msg: Needs a Juniper Junos device
+        quiet: true
+
+    - name: Get the configuration
+      juniper.device.junos_command:
+        commands: show configuration | display set
+      register: show
+
+    - name: Define the checks
+      ansible.builtin.set_fact:
+        checks:
+          - {id: no-telnet, text: Telnet is off, pattern: '(?m)^set system services telnet', present: false}
+          - {id: no-ftp, text: FTP is off, pattern: '(?m)^set system services ftp', present: false}
+          - {id: no-http, text: plain HTTP management is off, pattern: '(?m)^set system services web-management http(\s|$)', present: false}
+          - {id: ssh-root-deny, text: SSH root login is denied, pattern: '(?m)^set system services ssh root-login deny', present: true}
+          - {id: remote-syslog, text: a syslog host is set, pattern: '(?m)^set system syslog host', present: true}
+          - {id: ntp, text: an NTP server is set, pattern: '(?m)^set system ntp server', present: true}
+          - {id: banner, text: a login banner is set, pattern: '(?m)^set system login message', present: true}
+          - {id: no-default-snmp, text: no public/private SNMP community, pattern: '(?m)^set snmp community "?(public|private)"?\s', present: false}
+          - {id: idle-timeout, text: login classes have an idle timeout, pattern: '(?m)^set system login class \S+ idle-timeout', present: true}
+
+    - name: Run the checks
+      ansible.builtin.set_fact:
+        failed_checks: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- set skip = skip_checks.split(',') | map('trim') | list -%}
+          {%- for c in checks if c.id not in skip -%}
+          {%- if (show.stdout[0] is search(c.pattern)) != c.present -%}{%- set ns.rows = ns.rows + [c] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ failed_checks | length == 0 }}"
+          violations: "{{ failed_checks | map(attribute='id') | zip(failed_checks | map(attribute='text')) | map('join', ': expected ') | list }}"
+          failed_check_ids: "{{ failed_checks | map(attribute='id') | list }}"

@@ -1,0 +1,38 @@
+---
+# Report the system (Aruba wireless controller, ArubaOS 6/8)
+#
+# Reads the hostname, model, ArubaOS version, serial number, uptime and
+# last reboot cause, and counts the access points that are up and down.
+- name: Report the system
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'aruba'
+        fail_msg: Needs an Aruba wireless controller (ArubaOS)
+        quiet: true
+
+    - name: Get the version, inventory, hostname and AP database
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop:
+        - show version
+        - show inventory
+        - show hostname
+        - show ap database
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ out[2] | regex_findall('Hostname is (\\S+)') | first | default('') }}"
+          model: "{{ out[0] | regex_findall('MODEL: ([^)]+)\\)') | first | default('') }}"
+          version: "{{ out[0] | regex_findall('ArubaOS \\(MODEL: [^)]+\\), Version (\\S+)') | first | default('') }}"
+          serial: "{{ out[1] | regex_findall('System Serial#\\s*:\\s*(\\S+)') | first | default('') }}"
+          uptime: "{{ out[0] | regex_findall('uptime is (.+?)\\s*$', multiline=True) | first | default('') }}"
+          reboot_cause: "{{ out[0] | regex_findall('Reboot Cause:\\s*(.+?)\\s*$', multiline=True) | first | default('') }}"
+          aps_up: "{{ out[3] | regex_findall('(?m)^\\S+\\s+\\S+\\s+\\S+\\s+[\\d.]+\\s+Up') | length }}"
+          aps_down: "{{ out[3] | regex_findall('(?m)^\\S+\\s+\\S+\\s+\\S+\\s+[\\d.]+\\s+Down') | length }}"
+      vars:
+        out: "{{ show.results | map(attribute='stdout') | list }}"

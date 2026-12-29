@@ -1,0 +1,54 @@
+---
+# Create or update a VLAN and its ports (ArubaOS-Switch / HP ProCurve)
+#
+# Creates the VLAN if needed, sets its name, and adds untagged_ports and
+# tagged_ports (port lists such as 1-4,7 or A1; either may be empty), then
+# saves the configuration. A port made untagged here leaves the VLAN it
+# was untagged in before.
+- name: Configure a VLAN
+  hosts: all
+  gather_facts: false
+  vars:
+    vlan: ""
+    vlan_name: ""
+    untagged_ports: ""
+    tagged_ports: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'arubaoss'
+          - vlan is match('^\d+$') and vlan | int >= 2 and vlan | int <= 4094
+          - vlan_name is match('^[\w .-]{1,32}$')
+          - untagged_ports is match('^[\w,-]*$') and tagged_ports is match('^[\w,-]*$')
+        fail_msg: Needs an ArubaOS-Switch (ProCurve) device, vlan (2-4094), vlan_name, and optional port lists
+        quiet: true
+
+    - name: Get the VLAN's configuration
+      ansible.netcommon.cli_command:
+        command: show running-config vlan {{ vlan }}
+      register: before
+      check_mode: false
+      failed_when: false
+
+    - name: Work out the lines
+      ansible.builtin.set_fact:
+        exists: "{{ before.stdout | default('') is search('(?m)^vlan ' ~ vlan ~ '\\s*$') }}"
+        wanted: >-
+          {{ ['name "' ~ vlan_name ~ '"']
+          + (['untagged ' ~ untagged_ports] if untagged_ports else [])
+          + (['tagged ' ~ tagged_ports] if tagged_ports else []) }}
+
+    - name: Configure the VLAN
+      arubanetworks.aos_switch.arubaoss_config:
+        parents: vlan {{ vlan }}
+        lines: "{{ wanted }}"
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          vlan: "{{ vlan }}"
+          created: "{{ not exists }}"
+          commands: "{{ config.updates | default(config.commands | default([])) }}"

@@ -1,0 +1,407 @@
+{
+    "versionId": -2,
+    "visualScriptId": "725225fb-05aa-5cdc-96e6-ad981699e3f9",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - NX-OS - Check readiness for an NX-OS upgrade",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Check a Nexus switch is ready for an NX-OS upgrade (Cisco NX-OS)",
+    "nodes": [
+        {
+            "nodeId": "29f1e650-b313-5160-a434-a9ba376767e5",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "target_version": {
+                                "value": "9.3(16)"
+                            },
+                            "image_file": {
+                                "value": "nxos.9.3.16.bin"
+                            },
+                            "expected_md5": {
+                                "value": ""
+                            },
+                            "min_free_mb": {
+                                "value": "500"
+                            },
+                            "check_image": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "e9ffee08-a39b-5f5a-868e-2ace3896cbb4",
+                            "name": "target_version",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "9.3(16)",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "1198e838-79a7-5fe7-861d-a11f6ea0fa1e",
+                            "name": "image_file",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "nxos.9.3.16.bin",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "1f5abc42-9b35-50fc-8a4b-e3f4cae98724",
+                            "name": "expected_md5",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "d2d2ec9a-09a1-58e4-8bd0-4686ee9536d0",
+                            "name": "min_free_mb",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "500",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "3fbb215c-4702-570b-b5fa-0b75a5ad9d63",
+                            "name": "check_image",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "af92f1f8-e5e7-537f-80e8-67bd93c8c5e2",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"nxos_upgrade_precheck.yml\",\n    {\n        \"target_version\": lvi.get(\"target_version\", default=\"9.3(16)\"),\n        \"image_file\": lvi.get(\"image_file\", default=\"nxos.9.3.16.bin\"),\n        \"expected_md5\": lvi.get(\"expected_md5\", default=\"\"),\n        \"min_free_mb\": lvi.get(\"min_free_mb\", default=\"500\"),\n        \"check_image\": lvi.get(\"check_image\", default=\"true\"),\n    },\n    timeout=110,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "9bbc37e9-f666-59d7-ad60-6e574a0cdb2d",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Check a Nexus switch is ready for an NX-OS upgrade (Cisco NX-OS)<br>Checks that the switch isn't already running target_version, that image_file is in bootflash with the expected MD5 checksum, and, if the image isn't there yet, that bootflash has min_free_mb left for it. With check_image=false it checks only the version and the space for the image: the complete OS upgrade Playbook runs it that way before uploading the image. Each problem is a violation; compliant means ready to upgrade.<br>Ansible playbook:<br>• nxos_upgrade_precheck.yml<br>Inputs:<br>• target_version<br>• image_file<br>• expected_md5 (required)<br>• min_free_mb<br>• check_image<br>Returns:<br>• compliant<br>• violations<br>• current_version<br>• target_version<br>• free_mb<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Check a Nexus switch is ready for an NX-OS upgrade (Cisco NX-OS)\nChecks that the switch isn't already running target_version, that image_file is in bootflash with the expected MD5 checksum, and, if the image isn't there yet, that bootflash has min_free_mb left for it. With check_image=false it checks only the version and the space for the image: the complete OS upgrade Playbook runs it that way before uploading the image. Each problem is a violation; compliant means ready to upgrade.\nAnsible playbook:\n• nxos_upgrade_precheck.yml\nInputs:\n• target_version\n• image_file\n• expected_md5 (required)\n• min_free_mb\n• check_image\nReturns:\n• compliant\n• violations\n• current_version\n• target_version\n• free_mb\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "9b5e1bb3-6450-56d4-ae8b-a8e08096d766",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "107a21a2-f278-51f8-9156-d6d46750e67d",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Check readiness for an NX-OS upgrade: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "7e97557a-fbba-5edd-906a-ef7e58a1953c",
+            "versionId": 900,
+            "fromNode": "29f1e650-b313-5160-a434-a9ba376767e5",
+            "fromHandle": "device",
+            "toNode": "af92f1f8-e5e7-537f-80e8-67bd93c8c5e2",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "63b7ed09-573e-59fb-9eab-c748b4d57a7b",
+            "versionId": 900,
+            "fromNode": "af92f1f8-e5e7-537f-80e8-67bd93c8c5e2",
+            "fromHandle": "output",
+            "toNode": "9b5e1bb3-6450-56d4-ae8b-a8e08096d766",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "80455020-ae9e-53e0-aa69-413e5dd85ab8",
+            "versionId": 900,
+            "fromNode": "9b5e1bb3-6450-56d4-ae8b-a8e08096d766",
+            "fromHandle": "matches",
+            "toNode": "107a21a2-f278-51f8-9156-d6d46750e67d",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

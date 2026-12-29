@@ -1,0 +1,50 @@
+---
+# Check that BGP sessions are established (Arista EOS)
+#
+# Reads `show ip bgp summary` (in vrf) as JSON and flags each peer that
+# isn't Established or receives fewer than min_prefixes prefixes.
+- name: Check BGP neighbors
+  hosts: all
+  gather_facts: false
+  vars:
+    vrf: default
+    min_prefixes: "0"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'eos'
+        fail_msg: Needs an Arista EOS device
+        quiet: true
+
+    - name: Get the BGP summary
+      arista.eos.eos_command:
+        commands:
+          - command: show ip bgp summary vrf {{ vrf }}
+            output: json
+      register: show
+
+    - name: Read the peers
+      ansible.builtin.set_fact:
+        peers: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for address, p in (show.stdout[0].vrfs[vrf].peers | default({})).items() -%}
+          {%- set ns.rows = ns.rows + [{'neighbor': address, 'remote_as': p.asn | default(''), 'state': p.peerState | default(''),
+          'prefixes': p.prefixReceived | default(0) | int}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          neighbors: "{{ peers }}"
+      vars:
+        problems: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for p in peers -%}
+          {%- if p.state != 'Established' -%}{%- set ns.rows = ns.rows + [p.neighbor ~ ' is ' ~ p.state] -%}
+          {%- elif p.prefixes < min_prefixes | int -%}{%- set ns.rows = ns.rows + [p.neighbor ~ ' sends only ' ~ p.prefixes ~ ' prefixes'] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}

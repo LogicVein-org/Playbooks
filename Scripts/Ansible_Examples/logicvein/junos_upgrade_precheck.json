@@ -1,0 +1,381 @@
+{
+    "versionId": -2,
+    "visualScriptId": "29c69bd4-10a6-5160-aa3d-d0c211304f60",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Junos - Check readiness for a Junos upgrade",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Check a Junos device is ready for an upgrade (Juniper Junos)",
+    "nodes": [
+        {
+            "nodeId": "a2a7452f-8ffe-5b20-9284-48257f8335c1",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "target_version": {
+                                "value": "21.2R3.8"
+                            },
+                            "package": {
+                                "value": "/var/tmp/jinstall-ppc-21.2R3.8-signed.tgz"
+                            },
+                            "max_var_used_percent": {
+                                "value": "85"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "d2bd958c-5cdf-5d8b-9f04-717b386c7234",
+                            "name": "target_version",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "21.2R3.8",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "5cfa7d40-2319-52dd-9e77-396f4ddb8ab5",
+                            "name": "package",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "/var/tmp/jinstall-ppc-21.2R3.8-signed.tgz",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "173c2565-973d-51b8-80a1-cd26b5b4e5a3",
+                            "name": "max_var_used_percent",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "85",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "bfbd30dc-c537-5cea-afe1-2761c40407f8",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"junos_upgrade_precheck.yml\",\n    {\n        \"target_version\": lvi.get(\"target_version\", default=\"21.2R3.8\"),\n        \"package\": lvi.get(\"package\", default=\"/var/tmp/jinstall-ppc-21.2R3.8-signed.tgz\"),\n        \"max_var_used_percent\": lvi.get(\"max_var_used_percent\", default=\"85\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "891c8b3c-ac8b-5cb1-b654-69cfa848f327",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Check a Junos device is ready for an upgrade (Juniper Junos)<br>Checks that the device isn't already running target_version, that the package is in /var/tmp, that /var isn't over max_var_used_percent full (a violation too if show system storage has no /var line to read), and that there are no major chassis alarms. Each problem is a violation; compliant means ready to upgrade. Runs over network_cli.<br>Ansible playbook:<br>• junos_upgrade_precheck.yml<br>Inputs:<br>• target_version<br>• package<br>• max_var_used_percent<br>Returns:<br>• compliant<br>• violations<br>• current_version<br>• target_version<br>• var_used_percent<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Check a Junos device is ready for an upgrade (Juniper Junos)\nChecks that the device isn't already running target_version, that the package is in /var/tmp, that /var isn't over max_var_used_percent full (a violation too if show system storage has no /var line to read), and that there are no major chassis alarms. Each problem is a violation; compliant means ready to upgrade. Runs over network_cli.\nAnsible playbook:\n• junos_upgrade_precheck.yml\nInputs:\n• target_version\n• package\n• max_var_used_percent\nReturns:\n• compliant\n• violations\n• current_version\n• target_version\n• var_used_percent\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "fada7778-fefa-5aa4-b364-430e308fc1d4",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "57903e39-6935-5b90-bb67-eb38826cedf2",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Check readiness for a Junos upgrade: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "198634f9-953d-508c-8dce-85e92884390e",
+            "versionId": 900,
+            "fromNode": "a2a7452f-8ffe-5b20-9284-48257f8335c1",
+            "fromHandle": "device",
+            "toNode": "bfbd30dc-c537-5cea-afe1-2761c40407f8",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "a28e39d6-2629-5b04-b187-b91061a0041a",
+            "versionId": 900,
+            "fromNode": "bfbd30dc-c537-5cea-afe1-2761c40407f8",
+            "fromHandle": "output",
+            "toNode": "fada7778-fefa-5aa4-b364-430e308fc1d4",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "d60657a7-b1e8-53f2-8b93-c77c9117c3fd",
+            "versionId": 900,
+            "fromNode": "fada7778-fefa-5aa4-b364-430e308fc1d4",
+            "fromHandle": "matches",
+            "toNode": "57903e39-6935-5b90-bb67-eb38826cedf2",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

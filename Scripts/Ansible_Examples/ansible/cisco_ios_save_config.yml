@@ -1,0 +1,40 @@
+---
+# Save the running configuration if it has unsaved changes
+# (Cisco IOS / IOS-XE)
+#
+# Compares running and startup configurations and runs `write memory` only
+# if they differ, returning the lines that were unsaved.
+- name: Save the configuration
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Compare running and startup
+      cisco.ios.ios_command:
+        commands: show archive config differences nvram:startup-config system:running-config
+      register: show
+      check_mode: false
+
+    - name: Read the differences
+      ansible.builtin.set_fact:
+        differences: >-
+          {{ show.stdout[0].splitlines() | map('trim') | select('match', '[-+]')
+          | reject('search', 'ntp clock-period|^[-+]?!') | list }}
+
+    - name: Save
+      cisco.ios.ios_command:
+        commands: write memory
+      register: save
+      when: differences | length > 0 and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          had_unsaved_changes: "{{ differences | length > 0 }}"
+          unsaved_lines: "{{ differences }}"
+          saved: "{{ save is not skipped }}"

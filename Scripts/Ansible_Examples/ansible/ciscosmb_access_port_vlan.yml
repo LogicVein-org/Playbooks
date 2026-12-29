@@ -1,0 +1,69 @@
+---
+# Put an access port in a VLAN (Cisco Small Business: CBS, SG)
+#
+# Sets the access VLAN of interface_name (e.g. gi1/0/10, or gi10 on a
+# non-stacking switch) and saves the configuration. Refuses a VLAN the
+# switch doesn't have, and a port in trunk or general mode.
+- name: Put an access port in a VLAN
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    vlan: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ciscosmb'
+          - interface_name is match('^(gi|te|fa|GigabitEthernet|TenGigabitEthernet)[\d/]+$')
+          - vlan is match('^\d+$') and vlan | int >= 1 and vlan | int <= 4094
+        fail_msg: Needs a Cisco Small Business switch, interface_name (e.g. gi1/0/10) and vlan (1-4094)
+        quiet: true
+
+    - name: Get the VLANs and the port's configuration
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop:
+        - show vlan
+        - show running-config interface {{ interface_name }}
+      register: before
+      check_mode: false
+
+    - name: Read them
+      ansible.builtin.set_fact:
+        vlan_exists: "{{ before.results[0].stdout is search('(?m)^\\s*' ~ vlan ~ '\\s') }}"
+        port_mode: "{{ before.results[1].stdout | regex_findall('switchport mode (\\S+)') | first | default('access') }}"
+        vlan_before: "{{ before.results[1].stdout | regex_findall('switchport access vlan (\\d+)') | first | default('1') }}"
+
+    - name: Refuse a missing VLAN or a non-access port
+      ansible.builtin.assert:
+        that:
+          - vlan_exists
+          - port_mode == 'access'
+        fail_msg: VLAN {{ vlan }} doesn't exist, or {{ interface_name }} is in {{ port_mode }} mode
+        quiet: true
+
+    - name: Set the access VLAN in configuration mode
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop:
+        - configure terminal
+        - interface {{ interface_name }}
+        - switchport access vlan {{ vlan }}
+        - end
+      when: not ansible_check_mode and vlan_before != vlan
+
+    - name: Save the configuration
+      ansible.netcommon.cli_command:
+        command: write memory
+        prompt: '\(Y/N\)'
+        answer: "Y"
+      when: not ansible_check_mode and vlan_before != vlan
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface: "{{ interface_name }}"
+          vlan_before: "{{ vlan_before }}"
+          vlan_after: "{{ vlan }}"
+          changed: "{{ vlan_before != vlan }}"

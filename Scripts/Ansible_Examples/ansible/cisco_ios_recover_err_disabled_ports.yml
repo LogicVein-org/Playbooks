@@ -1,0 +1,61 @@
+---
+# Recover err-disabled ports (Cisco IOS / IOS-XE)
+#
+# Bounces each err-disabled port (shutdown, then no shutdown), optionally
+# only those disabled for reasons in reasons (e.g. "bpduguard,link-flap").
+# Fix the cause first, or the port is disabled again.
+- name: Recover err-disabled ports
+  hosts: all
+  gather_facts: false
+  vars:
+    reasons: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the err-disabled ports
+      cisco.ios.ios_command:
+        commands: show interfaces status err-disabled
+      register: show
+      check_mode: false
+
+    - name: Pick the ports to recover
+      ansible.builtin.set_fact:
+        targets: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- set wanted = reasons.split(',') | map('trim') | reject('equalto', '') | list -%}
+          {%- for port, reason in show.stdout[0] | regex_findall('(?m)^(\S+)\s.*?err-disabled\s+(\S+)') -%}
+          {%- if not wanted or reason in wanted -%}{%- set ns.rows = ns.rows + [{'interface': port, 'reason': reason}] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Shut each port down
+      cisco.ios.ios_config:
+        parents: interface {{ item.interface }}
+        lines:
+          - shutdown
+        match: none
+      loop: "{{ targets }}"
+
+    - name: Bring each port back up
+      cisco.ios.ios_config:
+        parents: interface {{ item.interface }}
+        lines:
+          - no shutdown
+        match: none
+      loop: "{{ targets }}"
+
+    - name: Get the ports after
+      cisco.ios.ios_command:
+        commands: show interfaces status err-disabled
+      register: after
+      when: targets | length > 0 and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          recovered: "{{ targets }}"
+          still_err_disabled: "{{ (after.stdout | default(['']))[0] | regex_findall('(?m)^(\\S+)\\s.*?err-disabled') }}"

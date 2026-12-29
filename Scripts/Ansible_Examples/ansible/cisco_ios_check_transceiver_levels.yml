@@ -1,0 +1,51 @@
+---
+# Check optical transceiver light levels (Cisco IOS / IOS-XE)
+#
+# Reads `show interfaces transceiver` and flags every optic whose receive
+# power is below min_rx_dbm or transmit power below min_tx_dbm: a dirty or
+# failing fiber or optic, usually before the link drops.
+- name: Check transceiver light levels
+  hosts: all
+  gather_facts: false
+  vars:
+    min_rx_dbm: "-14"
+    min_tx_dbm: "-8"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the optics
+      cisco.ios.ios_command:
+        commands: show interfaces transceiver
+      register: show
+
+    - name: Read each optic
+      ansible.builtin.set_fact:
+        optics: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for port, temp, volts, ma, tx, rx in show.stdout[0]
+          | regex_findall('(?m)^(\S+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+|N/A)\s+(-?[\d.]+|N/A)\s*$') -%}
+          {%- set ns.rows = ns.rows + [{'interface': port, 'temperature_c': temp | float,
+          'tx_dbm': tx | float if tx != 'N/A' else none, 'rx_dbm': rx | float if rx != 'N/A' else none}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ violations | length == 0 }}"
+          violations: "{{ violations }}"
+          optics: "{{ optics }}"
+      vars:
+        violations: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for o in optics -%}
+          {%- if o.rx_dbm is not none and o.rx_dbm < min_rx_dbm | float -%}
+          {%- set ns.rows = ns.rows + [o.interface ~ ' receive power ' ~ o.rx_dbm ~ ' dBm'] -%}{%- endif -%}
+          {%- if o.tx_dbm is not none and o.tx_dbm < min_tx_dbm | float -%}
+          {%- set ns.rows = ns.rows + [o.interface ~ ' transmit power ' ~ o.tx_dbm ~ ' dBm'] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}

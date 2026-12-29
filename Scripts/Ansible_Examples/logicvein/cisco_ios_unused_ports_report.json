@@ -1,0 +1,217 @@
+{
+    "versionId": -2,
+    "visualScriptId": "a0e9358a-e8d5-5e26-9353-343688bd899e",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Find unused ports",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Find unused switch ports (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "201cf1ef-f8a8-5eea-9341-33d85956056f",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "min_weeks": {
+                                "value": "8"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "a8d85069-82c1-54f6-afb3-1f6879ea5397",
+                            "name": "min_weeks",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "8",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "b2420ada-96fe-5c9f-95d9-8721da5dc666",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_unused_ports_report.yml\",\n    {\n        \"min_weeks\": lvi.get(\"min_weeks\", default=\"8\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "3d6023d3-2ba0-5cbc-a019-49890e11a1c9",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Find unused switch ports (Cisco IOS / IOS-XE)<br>Lists the Ethernet ports that are down and have received nothing for at least min_weeks (or never), from `show interfaces`: candidates to reclaim. \"Last input\" restarts at a reload, so a recently reloaded switch reports few unused ports; the uptime is included to judge that.<br>Ansible playbook:<br>• cisco_ios_unused_ports_report.yml<br>Inputs:<br>• min_weeks<br>Returns:<br>• unused_port_count<br>• unused_ports<br>• uptime</span>",
+                "plainText": "Find unused switch ports (Cisco IOS / IOS-XE)\nLists the Ethernet ports that are down and have received nothing for at least min_weeks (or never), from `show interfaces`: candidates to reclaim. \"Last input\" restarts at a reload, so a recently reloaded switch reports few unused ports; the uptime is included to judge that.\nAnsible playbook:\n• cisco_ios_unused_ports_report.yml\nInputs:\n• min_weeks\nReturns:\n• unused_port_count\n• unused_ports\n• uptime"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "53431b58-f380-5222-82c8-74ee7c48aa30",
+            "versionId": 900,
+            "fromNode": "201cf1ef-f8a8-5eea-9341-33d85956056f",
+            "fromHandle": "device",
+            "toNode": "b2420ada-96fe-5c9f-95d9-8721da5dc666",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

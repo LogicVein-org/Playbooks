@@ -1,0 +1,374 @@
+{
+    "versionId": -2,
+    "visualScriptId": "82fb7986-68fb-58b3-8a50-846f8e0fccc7",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Make room in flash for a new image",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Make room in flash for a new image (Cisco IOS)",
+    "nodes": [
+        {
+            "nodeId": "ea08166e-fc00-5b18-a46a-e1786d11b606",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "image_file": {
+                                "value": "c2950-i6k2l2q4-mz.121-22.EA13.bin"
+                            },
+                            "needed_kb": {
+                                "value": "3640"
+                            },
+                            "filesystem": {
+                                "value": "flash"
+                            },
+                            "remove_path": {
+                                "value": ""
+                            },
+                            "remove_old_images": {
+                                "value": "true"
+                            },
+                            "remove_running_image": {
+                                "value": "false"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "4457aa3e-aa45-56c7-890a-c6782bb1e4c8",
+                            "name": "image_file",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "c2950-i6k2l2q4-mz.121-22.EA13.bin",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "c08e5aea-137e-5515-958b-cb748bcf21a9",
+                            "name": "needed_kb",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "3640",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "0c145bfd-a7f0-531c-8219-d23b24f53892",
+                            "name": "filesystem",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "flash",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "1fc938d2-55dd-5ea2-8c4d-ca5f91ace0e2",
+                            "name": "remove_path",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "b4654e1d-2176-5a99-b61a-64534747fbc6",
+                            "name": "remove_old_images",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "3acc980c-5ba2-5379-8349-e2fd6ec0455d",
+                            "name": "remove_running_image",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "false",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "ff132ef7-17d2-5ce1-82b3-0ace8e74404a",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "64df67a8-d1a6-5f76-87c7-c70b81b3c281",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_make_flash_room.yml\",\n    {\n        \"image_file\": lvi.get(\"image_file\", default=\"c2950-i6k2l2q4-mz.121-22.EA13.bin\"),\n        \"needed_kb\": lvi.get(\"needed_kb\", default=\"3640\"),\n        \"filesystem\": lvi.get(\"filesystem\", default=\"flash\"),\n        \"remove_path\": lvi.get(\"remove_path\", default=\"\"),\n        \"remove_old_images\": lvi.get(\"remove_old_images\", default=\"true\"),\n        \"remove_running_image\": lvi.get(\"remove_running_image\", default=\"false\"),\n    },\n    check=dry_run,\n    diff=True,\n    timeout=110,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "1abda4ac-3165-5a9a-a76f-7ecb647b6ff7",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Make room in flash for a new image (Cisco IOS)<br>For a switch with little flash, such as a Catalyst 2950. Deletes an old copy of image_file (or the copy stops to ask to overwrite it), then, while less than needed_kb is free: remove_path, other .bin images (remove_old_images), and last the running image, if at the top of flash (remove_running_image: it runs on from RAM, but can't boot until the new image is in). Nothing when that can't make room. A dry run lists what it would delete.<br>Ansible playbook:<br>• cisco_ios_make_flash_room.yml<br>Inputs:<br>• image_file<br>• needed_kb<br>• filesystem<br>• remove_path<br>• remove_old_images<br>• remove_running_image<br>• dry_run (true by default)<br>Returns:<br>• free_kb_before<br>• free_kb_after<br>• needed_kb<br>• deleted<br>• would_delete<br>• running_image_deleted</span>",
+                "plainText": "Make room in flash for a new image (Cisco IOS)\nFor a switch with little flash, such as a Catalyst 2950. Deletes an old copy of image_file (or the copy stops to ask to overwrite it), then, while less than needed_kb is free: remove_path, other .bin images (remove_old_images), and last the running image, if at the top of flash (remove_running_image: it runs on from RAM, but can't boot until the new image is in). Nothing when that can't make room. A dry run lists what it would delete.\nAnsible playbook:\n• cisco_ios_make_flash_room.yml\nInputs:\n• image_file\n• needed_kb\n• filesystem\n• remove_path\n• remove_old_images\n• remove_running_image\n• dry_run (true by default)\nReturns:\n• free_kb_before\n• free_kb_after\n• needed_kb\n• deleted\n• would_delete\n• running_image_deleted"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "51659d22-d43a-590e-90ff-f18ed8d0ce69",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "a6d68f53-f97e-57d2-8647-329202bde3e4",
+            "versionId": 900,
+            "fromNode": "ea08166e-fc00-5b18-a46a-e1786d11b606",
+            "fromHandle": "device",
+            "toNode": "64df67a8-d1a6-5f76-87c7-c70b81b3c281",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "a792b4b6-737f-5e3e-aad2-fb8ad49ac136",
+            "versionId": 900,
+            "fromNode": "64df67a8-d1a6-5f76-87c7-c70b81b3c281",
+            "fromHandle": "output",
+            "toNode": "51659d22-d43a-590e-90ff-f18ed8d0ce69",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

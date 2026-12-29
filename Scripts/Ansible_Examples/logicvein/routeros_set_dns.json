@@ -1,0 +1,322 @@
+{
+    "versionId": -2,
+    "visualScriptId": "4d262711-dbdd-547a-8a78-3c8fa2f46a84",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - RouterOS - Set DNS",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Set the DNS servers (MikroTik RouterOS)",
+    "nodes": [
+        {
+            "nodeId": "47ba70b9-4f8e-516b-ac68-2d050a0eaa03",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "dns_servers": {
+                                "value": "10.50.10.53,10.50.11.53"
+                            },
+                            "allow_remote_requests": {
+                                "value": "false"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "363977c4-c312-5d93-9e7c-e8f9a519895c",
+                            "name": "dns_servers",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "10.50.10.53,10.50.11.53",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "0333fb22-03fb-5a02-b0bb-bad5c8ddd12f",
+                            "name": "allow_remote_requests",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "false",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "3ef1577a-da9f-5fcd-9d7c-981d854cf96c",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "a2db3d5f-dbee-53e0-b6c8-8c2bbea46887",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"routeros_set_dns.yml\",\n    {\n        \"dns_servers\": lvi.get(\"dns_servers\", default=\"10.50.10.53,10.50.11.53\"),\n        \"allow_remote_requests\": lvi.get(\"allow_remote_requests\", default=\"false\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "ba72fc8c-d2f6-59f1-bdbc-c614ad3ed058",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Set the DNS servers (MikroTik RouterOS)<br>Sets the router's DNS servers (comma-separated), if they differ, and whether it answers DNS queries from clients (allow_remote_requests).<br>Ansible playbook:<br>• routeros_set_dns.yml<br>Inputs:<br>• dns_servers<br>• allow_remote_requests<br>• dry_run (true by default)<br>Returns:<br>• servers_before<br>• servers_after<br>• changed</span>",
+                "plainText": "Set the DNS servers (MikroTik RouterOS)\nSets the router's DNS servers (comma-separated), if they differ, and whether it answers DNS queries from clients (allow_remote_requests).\nAnsible playbook:\n• routeros_set_dns.yml\nInputs:\n• dns_servers\n• allow_remote_requests\n• dry_run (true by default)\nReturns:\n• servers_before\n• servers_after\n• changed"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "6f1e531a-4c65-525f-9705-05b94f4286b6",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "2a34cc16-cae0-53dc-8458-d3fa7cb0ac99",
+            "versionId": 900,
+            "fromNode": "47ba70b9-4f8e-516b-ac68-2d050a0eaa03",
+            "fromHandle": "device",
+            "toNode": "a2db3d5f-dbee-53e0-b6c8-8c2bbea46887",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "a9f17b43-52ab-5fa3-b035-871b3c560f3a",
+            "versionId": 900,
+            "fromNode": "a2db3d5f-dbee-53e0-b6c8-8c2bbea46887",
+            "fromHandle": "output",
+            "toNode": "6f1e531a-4c65-525f-9705-05b94f4286b6",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

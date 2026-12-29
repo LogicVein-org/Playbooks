@@ -1,0 +1,35 @@
+---
+# Report error-disabled ports (Cisco IOS / IOS-XE)
+#
+# Lists the ports in err-disabled state and why (bpduguard, psecure-
+# violation, link-flap, ...). Recover them with
+# cisco_ios_recover_err_disabled_ports.yml once the cause is fixed.
+- name: Report err-disabled ports
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the err-disabled ports
+      cisco.ios.ios_command:
+        commands: show interfaces status err-disabled
+      register: show
+
+    - name: Read the ports
+      ansible.builtin.set_fact:
+        ports: "{{ show.stdout[0] | regex_findall('(?m)^(\\S+)\\s+(.*?)\\s+err-disabled\\s+(\\S+)') }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          err_disabled_count: "{{ ports | length }}"
+          err_disabled_ports: >-
+            {%- set ns = namespace(rows=[]) -%}
+            {%- for name, description, reason in ports -%}
+            {%- set ns.rows = ns.rows + [{'interface': name, 'description': description, 'reason': reason}] -%}
+            {%- endfor -%}
+            {{ ns.rows }}

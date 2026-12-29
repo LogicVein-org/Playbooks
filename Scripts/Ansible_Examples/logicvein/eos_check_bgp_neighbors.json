@@ -1,0 +1,368 @@
+{
+    "versionId": -2,
+    "visualScriptId": "947e60a4-a0ab-5d27-9062-4e2777a6d7a7",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - EOS - Check BGP neighbors",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Check that BGP sessions are established (Arista EOS)",
+    "nodes": [
+        {
+            "nodeId": "3a94bbe1-7ea0-57cc-a116-c65551d394c1",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "vrf": {
+                                "value": "default"
+                            },
+                            "min_prefixes": {
+                                "value": "0"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "5f6069ae-2773-5674-b954-fe9dcd0175af",
+                            "name": "vrf",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "default",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "31c19629-1d7c-5b57-90c8-0282da05b5ac",
+                            "name": "min_prefixes",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "0",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d6018be1-7779-5ba5-9ee0-f5e1fe2d1e8e",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"eos_check_bgp_neighbors.yml\",\n    {\n        \"vrf\": lvi.get(\"vrf\", default=\"default\"),\n        \"min_prefixes\": lvi.get(\"min_prefixes\", default=\"0\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "83f23c6c-aaf9-5edf-9693-32975815acbf",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Check that BGP sessions are established (Arista EOS)<br>Reads `show ip bgp summary` (in vrf) as JSON and flags each peer that isn't Established or receives fewer than min_prefixes prefixes.<br>Ansible playbook:<br>• eos_check_bgp_neighbors.yml<br>Inputs:<br>• vrf<br>• min_prefixes<br>Returns:<br>• compliant<br>• violations<br>• neighbors<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Check that BGP sessions are established (Arista EOS)\nReads `show ip bgp summary` (in vrf) as JSON and flags each peer that isn't Established or receives fewer than min_prefixes prefixes.\nAnsible playbook:\n• eos_check_bgp_neighbors.yml\nInputs:\n• vrf\n• min_prefixes\nReturns:\n• compliant\n• violations\n• neighbors\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "01db3584-cd37-5bc8-b7f0-d202d3009326",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "971b121a-231c-53f6-b18c-ff2f281ed478",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Check BGP neighbors: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "b0ad103b-2c81-5c20-9484-37bd3f443d8d",
+            "versionId": 900,
+            "fromNode": "3a94bbe1-7ea0-57cc-a116-c65551d394c1",
+            "fromHandle": "device",
+            "toNode": "d6018be1-7779-5ba5-9ee0-f5e1fe2d1e8e",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "557388da-d0b4-5050-8c60-0d293d86b1e5",
+            "versionId": 900,
+            "fromNode": "d6018be1-7779-5ba5-9ee0-f5e1fe2d1e8e",
+            "fromHandle": "output",
+            "toNode": "01db3584-cd37-5bc8-b7f0-d202d3009326",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "bf7567c8-893f-58bd-8094-c68e744b91a8",
+            "versionId": 900,
+            "fromNode": "01db3584-cd37-5bc8-b7f0-d202d3009326",
+            "fromHandle": "matches",
+            "toNode": "971b121a-231c-53f6-b18c-ff2f281ed478",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

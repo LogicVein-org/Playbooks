@@ -1,0 +1,55 @@
+---
+# Remove local users that aren't approved (Cisco IOS / IOS-XE)
+#
+# Lists the `username` entries in the running configuration and removes each
+# one not in approved_users. The account Ansible logs in with is never
+# removed. With dry_run (check mode), it only lists the users it would
+# remove.
+- name: Remove unapproved local users
+  hosts: all
+  gather_facts: false
+  vars:
+    approved_users: admin
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the local users
+      cisco.ios.ios_command:
+        commands: show running-config | include ^username
+      register: show_users
+      check_mode: false
+
+    - name: Find the users to remove
+      ansible.builtin.set_fact:
+        local_users: "{{ show_users.stdout[0] | regex_findall('(?m)^username (\\S+)') | unique }}"
+        keep_users: >-
+          {{ ((approved_users.split(',') if approved_users is string else approved_users)
+          | map('trim') | reject('equalto', '') | list) + [ansible_user] }}
+
+    - name: Remove each unapproved user
+      cisco.ios.ios_command:
+        commands:
+          - configure terminal
+          - command: no username {{ item }}
+            prompt: '\[confirm\]'
+            answer: "y"
+          - end
+      loop: "{{ local_users | reject('in', keep_users) | list }}"
+      when: not ansible_check_mode
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: not ansible_check_mode and local_users | reject('in', keep_users) | list | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          local_users: "{{ local_users }}"
+          approved_users: "{{ keep_users | unique }}"
+          removed_users: "{{ [] if ansible_check_mode else local_users | reject('in', keep_users) | list }}"
+          would_remove: "{{ local_users | reject('in', keep_users) | list if ansible_check_mode else [] }}"

@@ -1,0 +1,73 @@
+---
+# Install and activate a new image (Cisco IOS-XE, INSTALL mode)
+#
+# Runs `install add file <image_file> activate commit prompt-level none`,
+# which reloads the switch, once it boots in INSTALL mode and image_file is
+# in flash. Only the switch closing the session counts as success. A dry
+# run (check mode) runs the checks and installs nothing.
+- name: Install a new IOS-XE image
+  hosts: all
+  gather_facts: false
+  vars:
+    image_file: flash:cat9k_iosxe.17.12.04.SPA.bin
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - image_file is match('^\S+:\S+$')
+        fail_msg: Needs a Cisco IOS-XE device, and image_file (e.g. flash:cat9k_iosxe.17.12.04.SPA.bin)
+        quiet: true
+
+    - name: Get the version and the image
+      cisco.ios.ios_command:
+        commands:
+          - show version
+          - dir {{ image_file }}
+      register: show
+      check_mode: false
+
+    - name: Read the install mode and the image
+      ansible.builtin.set_fact:
+        install_mode: "{{ show.stdout[0] is search('(?m)\\sINSTALL\\s*$') }}"
+        # A listing line ending in the file name: an error message names the file too.
+        image_present: "{{ show.stdout[1] is search('\\s' ~ (image_file.split(':')[-1].split('/')[-1] | regex_escape) ~ '\\s*$', multiline=true) }}"
+
+    - name: Refuse bundle mode, or a missing image
+      ansible.builtin.assert:
+        that:
+          - install_mode | bool
+          - image_present | bool
+        fail_msg: >-
+          {{ 'The switch is in bundle mode: use cisco_ios_set_boot_image.yml' if not install_mode | bool
+          else image_file ~ " isn't in flash" }}
+        quiet: true
+
+    - name: Install, activate and commit
+      cisco.ios.ios_command:
+        commands: install add file {{ image_file }} activate commit prompt-level none
+      register: install
+      # The command runs 10 to 20 minutes, adding the image's packages and
+      # activating them, then reloads the switch (and commits once it is
+      # back). The LogicVein Playbook runs this with a 1500 s timeout, so
+      # the sandbox's SCRIPT_TIMEOUT must be 30m or more.
+      # The switch closes the session as it reloads: only that counts as
+      # success. Output means the command returned with the switch still up;
+      # any other failure (a device error such as `% Invalid input`, or a
+      # timeout, when the install may still be running) fails the task.
+      failed_when: >-
+        install.stdout is defined
+        or install.msg | default('') is not search(session_dropped)
+      vars:
+        # Under run_ansible()'s 1500 s, so this is the limit that fires.
+        ansible_command_timeout: 1440
+        # How network_cli reports the device closing the session.
+        session_dropped: '(?i)closed by the remote|connection (was )?(closed|reset|lost)|broken pipe|socket is closed|eoferror|end of file'
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          image_file: "{{ image_file }}"
+          install_sent: "{{ not ansible_check_mode }}"
+          install_message: "{{ install.msg | default('') }}"

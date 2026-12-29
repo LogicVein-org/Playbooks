@@ -1,0 +1,407 @@
+{
+    "versionId": -2,
+    "visualScriptId": "017a1151-98f6-5eae-a68d-5e11c4a04be3",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Multi-vendor - Ping from the device",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Ping destinations from the device (any supported platform)",
+    "nodes": [
+        {
+            "nodeId": "418798a1-65fb-5a42-be02-5f2127596b06",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "destinations": {
+                                "value": "10.50.10.1,8.8.8.8"
+                            },
+                            "count": {
+                                "value": "5"
+                            },
+                            "source": {
+                                "value": ""
+                            },
+                            "vrf": {
+                                "value": ""
+                            },
+                            "min_success_percent": {
+                                "value": "80"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "4b6db8de-3532-5ec7-aa6d-3ea0a50bbd13",
+                            "name": "destinations",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "10.50.10.1,8.8.8.8",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "2c84f9b3-fec8-5911-b5ba-5adb25a96ce6",
+                            "name": "count",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "5",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "ec0bdd5f-f6a9-5aeb-9c20-b40aa7c8c575",
+                            "name": "source",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "c42dab51-be1d-5137-bd4c-981e76a4dfa6",
+                            "name": "vrf",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "a08b0ed8-ae34-5fae-afe0-14be16283258",
+                            "name": "min_success_percent",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "80",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "7214d5a8-5d6a-56e4-b1d4-03f24448347e",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"multi_ping_test.yml\",\n    {\n        \"destinations\": lvi.get(\"destinations\", default=\"10.50.10.1,8.8.8.8\"),\n        \"count\": lvi.get(\"count\", default=\"5\"),\n        \"source\": lvi.get(\"source\", default=\"\"),\n        \"vrf\": lvi.get(\"vrf\", default=\"\"),\n        \"min_success_percent\": lvi.get(\"min_success_percent\", default=\"80\"),\n    },\n    timeout=110,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "3c48c9de-36e5-5f18-b6d8-dc24f90a1f48",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Ping destinations from the device (any supported platform)<br>Pings each address in destinations (comma-separated) from the device itself, optionally from source and in vrf, and reports the success rate. A destination below min_success_percent is a violation: \"can this branch still reach the data center and the internet?\"<br>Ansible playbook:<br>• multi_ping_test.yml<br>Inputs:<br>• destinations<br>• count<br>• source (required)<br>• vrf (required)<br>• min_success_percent<br>Returns:<br>• compliant<br>• violations<br>• results<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Ping destinations from the device (any supported platform)\nPings each address in destinations (comma-separated) from the device itself, optionally from source and in vrf, and reports the success rate. A destination below min_success_percent is a violation: \"can this branch still reach the data center and the internet?\"\nAnsible playbook:\n• multi_ping_test.yml\nInputs:\n• destinations\n• count\n• source (required)\n• vrf (required)\n• min_success_percent\nReturns:\n• compliant\n• violations\n• results\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "df6886ee-4cdd-5fbe-8e1c-255733465a1d",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "1c476292-f17d-519e-8d38-74aac75907e6",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Ping from the device: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "6c6c5376-8216-54fc-a3a3-8213e0939cbe",
+            "versionId": 900,
+            "fromNode": "418798a1-65fb-5a42-be02-5f2127596b06",
+            "fromHandle": "device",
+            "toNode": "7214d5a8-5d6a-56e4-b1d4-03f24448347e",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "2176761d-b56f-5474-93ba-c8ed9bb76312",
+            "versionId": 900,
+            "fromNode": "7214d5a8-5d6a-56e4-b1d4-03f24448347e",
+            "fromHandle": "output",
+            "toNode": "df6886ee-4cdd-5fbe-8e1c-255733465a1d",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "f6684927-e1bd-5e3d-8331-cf1c7d63b4c2",
+            "versionId": 900,
+            "fromNode": "df6886ee-4cdd-5fbe-8e1c-255733465a1d",
+            "fromHandle": "matches",
+            "toNode": "1c476292-f17d-519e-8d38-74aac75907e6",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

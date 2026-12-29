@@ -1,0 +1,45 @@
+---
+# Create VLANs (Arista EOS)
+#
+# Creates the VLANs in vlans, written "id:name" and comma-separated (e.g.
+# "100:Users,200:Voice"), names them, and saves the configuration.
+- name: Create VLANs
+  hosts: all
+  gather_facts: false
+  vars:
+    vlans: 100:Users,200:Voice
+  tasks:
+    - name: Parse the VLANs
+      ansible.builtin.set_fact:
+        vlan_config: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for item in vlans.split(',') | map('trim') | reject('equalto', '') -%}
+          {%- set ns.rows = ns.rows + [{'vlan_id': item.split(':')[0] | int, 'name': item.split(':', 1)[1] | default('') | trim}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'eos'
+          - vlan_config | length > 0
+          - vlan_config | map(attribute='vlan_id') | select('ge', 2) | select('le', 4094) | list | length == vlan_config | length
+        fail_msg: Needs an Arista EOS device, and vlans such as 100:Users,200:Voice
+        quiet: true
+
+    - name: Create the VLANs
+      arista.eos.eos_vlans:
+        config: "{{ vlan_config }}"
+        state: merged
+      register: result
+
+    - name: Save the configuration
+      arista.eos.eos_command:
+        commands: write memory
+      when: result is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          vlans: "{{ vlan_config }}"
+          commands: "{{ result.commands | default([]) }}"

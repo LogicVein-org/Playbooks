@@ -1,0 +1,38 @@
+---
+# Report the system (Extreme Networks VOSS / Fabric Engine)
+#
+# Reads the name, location, model, serial number, running version, uptime,
+# and the primary and backup software releases from show sys-info and
+# show software.
+- name: Report the system
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'voss'
+        fail_msg: Needs an Extreme Networks VOSS (Fabric Engine) switch
+        quiet: true
+
+    - name: Get the system information and the software releases
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop:
+        - show sys-info
+        - show software
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ info | regex_findall('SysName\\s*:\\s*(\\S.*?)\\s*$', multiline=True) | first | default('') }}"
+          location: "{{ info | regex_findall('SysLocation *: *(\\S.*?)? *$', multiline=True) | first | default('') }}"
+          model: "{{ info | regex_findall('(?m)^\\s*Chassis\\s*:\\s*(\\S+)') | first | default('') }}"
+          serial: "{{ info | regex_findall('Serial#\\s*:\\s*(\\S+)') | first | default('') }}"
+          version: "{{ info | regex_findall('SysDescr\\s*:.*\\((\\S+)\\)') | first | default('') }}"
+          uptime: "{{ info | regex_findall('SysUpTime\\s*:\\s*(\\S.*?)\\s*$', multiline=True) | first | default('') }}"
+          primary_release: "{{ software | regex_findall('(\\S+) \\(Primary Release\\)') | first | default('') }}"
+          backup_release: "{{ software | regex_findall('(\\S+) \\(Backup Release\\)') | first | default('') }}"
+      vars:
+        info: "{{ show.results[0].stdout }}"
+        software: "{{ show.results[1].stdout }}"

@@ -1,0 +1,54 @@
+---
+# Check an ArubaOS upgrade is ready (Aruba wireless controller)
+#
+# Reads both boot partitions and checks that target_version is loaded on
+# one of them, so aruba_set_boot_partition can boot it. Reports the
+# running version, each partition's version, which one is the default
+# boot, and whether the controller already runs target_version.
+- name: Check an ArubaOS upgrade is ready
+  hosts: all
+  gather_facts: false
+  vars:
+    target_version: 8.12.0.1
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'aruba'
+          - target_version is match('^\d+(\.\d+)+$')
+        fail_msg: Needs an Aruba wireless controller (ArubaOS), and target_version (e.g. 8.12.0.1)
+        quiet: true
+
+    - name: Get the version and the boot partitions
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop:
+        - show version
+        - show image version
+      register: show
+
+    - name: Read the partitions
+      ansible.builtin.set_fact:
+        running_version: "{{ show.results[0].stdout | regex_findall('ArubaOS \\(MODEL: [^)]+\\), Version (\\S+)') | first | default('') }}"
+        partitions: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for block in show.results[1].stdout.split('Partition')[1:] -%}
+          {%- set ns.rows = ns.rows + [{'partition': block | regex_findall('^\s*:\s*\d+:(\d+)') | first | default(''),
+          'version': block | regex_findall('Software Version\s*:\s*ArubaOS (\S+)') | first | default(''),
+          'default_boot': block is search('Default boot')}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          running_version: "{{ running_version }}"
+          already_running: "{{ running_version == target_version }}"
+          partitions: "{{ partitions }}"
+          target_partition: "{{ partitions | selectattr('version', 'equalto', target_version) | map(attribute='partition') | first | default('') }}"
+      vars:
+        problems: >-
+          {{ [] if partitions | selectattr('version', 'equalto', target_version) | list | length > 0
+          else ['ArubaOS ' ~ target_version ~ ' is not loaded on either partition; copy the image to the partition that is not the default boot'] }}

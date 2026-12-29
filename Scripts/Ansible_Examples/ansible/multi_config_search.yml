@@ -1,0 +1,56 @@
+---
+# Search the running configuration (any supported platform)
+#
+# Returns the configuration lines matching pattern (a regular expression),
+# with the lines of context before each (for IOS-style configurations, the
+# section header it is in): "which devices still point at the old syslog
+# server?"
+- name: Search the configuration
+  hosts: all
+  gather_facts: false
+  vars:
+    pattern: ""
+  tasks:
+    - name: Pick the command for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        config_commands:
+          ios: show running-config
+          nxos: show running-config
+          eos: show running-config
+          asa: show running-config
+          junos: show configuration | display set
+          routeros: /export terse
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - platform in config_commands
+          - pattern | length > 0
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook, or pattern is empty"
+        quiet: true
+
+    - name: Get the configuration
+      ansible.netcommon.cli_command:
+        command: "{{ config_commands[platform] }}"
+      register: show
+
+    - name: Find the matching lines
+      ansible.builtin.set_fact:
+        matches: >-
+          {%- set ns = namespace(rows=[], section='') -%}
+          {%- for line in show.stdout.splitlines() -%}
+          {%- if line and line[0] not in ' !#' -%}{%- set ns.section = line -%}{%- endif -%}
+          {%- if line is search(pattern) -%}
+          {%- set ns.rows = ns.rows + [{'line': line | trim, 'section': ns.section if ns.section != line else ''}] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          pattern: "{{ pattern }}"
+          found: "{{ matches | length > 0 }}"
+          match_count: "{{ matches | length }}"
+          matches: "{{ matches }}"

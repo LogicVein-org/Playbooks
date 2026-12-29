@@ -1,0 +1,288 @@
+{
+    "versionId": -2,
+    "visualScriptId": "982146fe-96ff-52e3-978a-baa77519a15d",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Report flash capacity",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report flash capacity and the images on it (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "c5c104d1-85b3-5444-8233-16ffe6c92424",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "filesystem": {
+                                "value": "flash:"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "147e3dfb-4974-590b-aa52-1f93b3417b63",
+                            "name": "filesystem",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "flash:",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "7c3ee252-b081-5cda-8518-c7c3c0979b38",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_flash_capacity_report.yml\",\n    {\n        \"filesystem\": lvi.get(\"filesystem\", default=\"flash:\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "38e1cb94-160e-56bc-b8a1-817090db9f67",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Report flash capacity and the images on it (Cisco IOS / IOS-XE)<br>Reads `dir &lt;filesystem&gt;` and returns the total, free and used space in MB, the percentage used, and the .bin images, which the LogicVein Playbook stores in the device's custom fields. Fails if the output has no total and free bytes, so the custom fields aren't overwritten with zeros.<br>Ansible playbook:<br>• cisco_ios_flash_capacity_report.yml<br>Inputs:<br>• filesystem<br>Returns:<br>• filesystem<br>• total_mb<br>• free_mb<br>• used_mb<br>• used_percent<br>• bin_files</span>",
+                "plainText": "Report flash capacity and the images on it (Cisco IOS / IOS-XE)\nReads `dir <filesystem>` and returns the total, free and used space in MB, the percentage used, and the .bin images, which the LogicVein Playbook stores in the device's custom fields. Fails if the output has no total and free bytes, so the custom fields aren't overwritten with zeros.\nAnsible playbook:\n• cisco_ios_flash_capacity_report.yml\nInputs:\n• filesystem\nReturns:\n• filesystem\n• total_mb\n• free_mb\n• used_mb\n• used_percent\n• bin_files"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "50741ef7-1d44-5b70-ad53-fa726af8341a",
+            "versionId": 900,
+            "type": "update_custom",
+            "alias": "Set Custom Fields",
+            "nodeConfig": {
+                "fields": [
+                    null,
+                    "{total_mb}",
+                    "{free_mb}",
+                    "{used_mb}",
+                    "{bin_files}"
+                ]
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 340,
+                "data": {
+                    "name": "update_custom",
+                    "config": {
+                        "fields": {
+                            "type": "List"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "input",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None",
+                            "description": "Devices to update fields."
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "next",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": "",
+                            "description": "Devices with updated custom fields.",
+                            "emittedVariables": []
+                        }
+                    ],
+                    "category": "Output",
+                    "description": "Bulk-updates device custom fields via template expressions.",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "e25bc4a0-aeff-548b-829d-406264b24948",
+            "versionId": 900,
+            "fromNode": "c5c104d1-85b3-5444-8233-16ffe6c92424",
+            "fromHandle": "device",
+            "toNode": "7c3ee252-b081-5cda-8518-c7c3c0979b38",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "6fe502a0-cb4b-5909-a623-64837c49eeab",
+            "versionId": 900,
+            "fromNode": "7c3ee252-b081-5cda-8518-c7c3c0979b38",
+            "fromHandle": "output",
+            "toNode": "50741ef7-1d44-5b70-ad53-fa726af8341a",
+            "toHandle": "input"
+        }
+    ],
+    "canUserEdit": true
+}

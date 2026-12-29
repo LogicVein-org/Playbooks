@@ -1,0 +1,70 @@
+---
+# Report the MAC address table (Cisco IOS / NX-OS, Arista EOS, Juniper)
+#
+# Returns the learned MAC addresses with their VLAN and port; with
+# dynamic_only=true (the default), static and system entries are left out.
+# Older IOS releases that only know `show mac-address-table` are handled.
+- name: Report the MAC address table
+  hosts: all
+  gather_facts: false
+  vars:
+    dynamic_only: "true"
+  tasks:
+    - name: Pick the commands and pattern for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        mac_rules:
+          ios: {commands: [show mac address-table, show mac-address-table],
+                row: '(?m)^\s*(\d+|All)\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+(\S+)\s+(?:-\s+F\s+F\s+)?(\S+)\s*$'}
+          nxos: {commands: [show mac address-table],
+                 row: '(?m)^\S*\s+(\d+)\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+(\S+)\s+\S+\s+\S+\s+\S+\s+(\S+)\s*$'}
+          eos: {commands: [show mac address-table],
+                row: '(?m)^\s*(\d+)\s+([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\s+(\S+)\s+(\S+)'}
+          junos: {commands: [show ethernet-switching table],
+                  row: '(?m)^\s*(\S+)\s+([0-9a-f]{2}(?::[0-9a-f]{2}){5})\s+(\S+)\s+\S+\s+(\S+)'}
+
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: platform in mac_rules
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook"
+        quiet: true
+
+    - name: Get the MAC address table
+      ansible.netcommon.cli_command:
+        command: "{{ mac_rules[platform].commands[0] }}"
+      register: show
+      failed_when: false
+
+    - name: Try the older command
+      ansible.netcommon.cli_command:
+        command: "{{ mac_rules[platform].commands[1] }}"
+      register: show_old
+      when: show.stdout is not defined and mac_rules[platform].commands | length > 1
+
+    - name: Fail if neither command worked
+      ansible.builtin.assert:
+        that: show.stdout is defined or show_old.stdout is defined
+        fail_msg: "{{ show.msg | default('No MAC address table') }}"
+        quiet: true
+
+    - name: Pick the output that worked
+      ansible.builtin.set_fact:
+        table_text: "{{ show.stdout if show.stdout is defined else show_old.stdout }}"
+
+    - name: Read the entries
+      ansible.builtin.set_fact:
+        entries: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for vlan, mac, kind, port in table_text | regex_findall(mac_rules[platform].row) -%}
+          {%- if not (dynamic_only | bool) or kind | lower in ['dynamic', 'd', 'learn', 'learned'] -%}
+          {%- set ns.rows = ns.rows + [{'vlan': vlan, 'mac': mac, 'type': kind | lower, 'port': port}] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          entry_count: "{{ entries | length }}"
+          entries: "{{ entries }}"
+          ports: "{{ entries | map(attribute='port') | unique | sort }}"

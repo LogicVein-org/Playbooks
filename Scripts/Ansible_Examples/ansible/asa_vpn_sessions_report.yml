@@ -1,0 +1,37 @@
+---
+# Report VPN session counts (Cisco ASA)
+#
+# Returns the active, cumulative and peak session counts per VPN type
+# (AnyConnect, clientless, site-to-site) from `show vpn-sessiondb summary`,
+# plus the license capacity, for capacity tracking.
+- name: Report VPN sessions
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'asa'
+        fail_msg: Needs a Cisco ASA
+        quiet: true
+
+    - name: Get the session summary
+      cisco.asa.asa_command:
+        commands: show vpn-sessiondb summary
+      register: show
+
+    - name: Read the counts
+      ansible.builtin.set_fact:
+        sessions: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for name, active, cumulative, peak in show.stdout[0]
+          | regex_findall('(?m)^(\S[^:]*?)\s+:\s+(\d+)\s+:\s+(\d+)\s+:\s+(\d+)') -%}
+          {%- set ns.rows = ns.rows + [{'type': name, 'active': active | int, 'cumulative': cumulative | int, 'peak': peak | int}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          sessions: "{{ sessions }}"
+          total_active: "{{ sessions | map(attribute='active') | sum }}"
+          license_capacity: "{{ show.stdout[0] | regex_findall('Device Total VPN Capacity\\s*:\\s*(\\d+)') | first | default('') }}"

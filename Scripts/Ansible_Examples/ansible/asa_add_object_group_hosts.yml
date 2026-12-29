@@ -1,0 +1,59 @@
+---
+# Add hosts to a network object-group (Cisco ASA)
+#
+# Adds each address in host_addresses (comma-separated) to the network object-group
+# group_name (created if missing), e.g. a blocklist that an ACL already
+# references, and saves. Hosts already in the group are skipped.
+- name: Add hosts to an object-group
+  hosts: all
+  gather_facts: false
+  vars:
+    group_name: BLOCKLIST
+    host_addresses: ""
+    description: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'asa'
+          - group_name is match('^[\w.-]+$')
+          - host_list | length > 0
+          - host_list | reject('match', '^\d+\.\d+\.\d+\.\d+$') | list | length == 0
+        fail_msg: Needs a Cisco ASA, group_name, and host_addresses (IPv4 addresses, comma-separated)
+        quiet: true
+      vars:
+        host_list: "{{ host_addresses.split(',') | map('trim') | reject('equalto', '') | list }}"
+
+    - name: Get the group
+      cisco.asa.asa_command:
+        commands: show running-config object-group id {{ group_name }}
+      register: show
+      failed_when: false
+      check_mode: false
+
+    - name: Work out the new hosts
+      ansible.builtin.set_fact:
+        new_hosts: >-
+          {{ host_addresses.split(',') | map('trim') | reject('equalto', '')
+          | reject('in', (show.stdout | default(['']))[0] | regex_findall('network-object host (\S+)')) | list }}
+
+    - name: Add them
+      cisco.asa.asa_config:
+        parents: object-group network {{ group_name }}
+        lines: >-
+          {{ (['description ' ~ description] if description else [])
+          + new_hosts | map('regex_replace', '^', 'network-object host ') | list }}
+      register: config
+      when: new_hosts | length > 0
+
+    - name: Save the configuration
+      cisco.asa.asa_command:
+        commands: write memory
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          group_name: "{{ group_name }}"
+          hosts_added: "{{ new_hosts }}"
+          commands: "{{ config.commands | default([]) }}"

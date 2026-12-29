@@ -1,0 +1,39 @@
+---
+# Check fans, power supplies and temperature (Cisco IOS / IOS-XE)
+#
+# Reads `show environment all` and flags every line that reports a failed,
+# faulty, bad or critical component, or a red/yellow temperature state.
+# Empty power-supply bays ("Not Present") are ignored unless
+# flag_not_present=true.
+- name: Check the environment
+  hosts: all
+  gather_facts: false
+  vars:
+    flag_not_present: "false"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the environment
+      cisco.ios.ios_command:
+        commands: show environment all
+      register: show
+
+    - name: Find the problems
+      ansible.builtin.set_fact:
+        problems: >-
+          {{ show.stdout[0].splitlines() | map('trim')
+          | select('search', '(?i)(fail|faulty|bad|critical|shutdown|state: (red|yellow))'
+             ~ ('|not present' if flag_not_present | bool else ''))
+          | reject('search', '^(SW\s+PID|--)')
+          | list }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          temperatures_c: "{{ show.stdout[0] | regex_findall('(?i)Temperature Value:\\s*(\\d+)') | map('int') | list }}"

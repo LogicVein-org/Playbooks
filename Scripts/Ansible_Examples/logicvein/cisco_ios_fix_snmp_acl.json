@@ -1,0 +1,322 @@
+{
+    "versionId": -2,
+    "visualScriptId": "ee28bed7-c2fe-5bbb-9b8c-a8ddf08830d5",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Fix the SNMP ACL",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Make the SNMP ACL match the approved list (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "de30011f-2c11-505a-98aa-131c8307d662",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "acl_name": {
+                                "value": "SNMP-POLICER-ACL"
+                            },
+                            "snmp_hosts": {
+                                "value": "10.50.10.222,10.50.10.157,10.50.10.199"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "57908dbd-2029-5dab-8034-198edeaf15fe",
+                            "name": "acl_name",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "SNMP-POLICER-ACL",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "b80b499e-0bef-5321-a953-24725d747df4",
+                            "name": "snmp_hosts",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "10.50.10.222,10.50.10.157,10.50.10.199",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "45dd3e07-4582-5537-b6db-573c669de260",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "ad6c02f3-4494-58eb-86e3-315f6a3ecb42",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_fix_snmp_acl.yml\",\n    {\n        \"acl_name\": lvi.get(\"acl_name\", default=\"SNMP-POLICER-ACL\"),\n        \"snmp_hosts\": lvi.get(\"snmp_hosts\", default=\"10.50.10.222,10.50.10.157,10.50.10.199\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "701fd9de-d9ec-533f-b44f-e0c5509e5702",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Make the SNMP ACL match the approved list (Cisco IOS / IOS-XE)<br>Compares the extended ACL acl_name with the approved SNMP hosts. If it is missing or different, the ACL is removed and rebuilt: one `permit udp host &lt;host&gt; any eq snmp` entry per host (sequence 10, 20, ...), then `deny ip any any`. While it is rebuilt (a moment), SNMP isn't filtered by it.<br>Ansible playbook:<br>• cisco_ios_fix_snmp_acl.yml<br>Inputs:<br>• acl_name<br>• snmp_hosts<br>• dry_run (true by default)<br>Returns:<br>• acl_name<br>• was_compliant<br>• entries_before<br>• entries_wanted<br>• commands</span>",
+                "plainText": "Make the SNMP ACL match the approved list (Cisco IOS / IOS-XE)\nCompares the extended ACL acl_name with the approved SNMP hosts. If it is missing or different, the ACL is removed and rebuilt: one `permit udp host <host> any eq snmp` entry per host (sequence 10, 20, ...), then `deny ip any any`. While it is rebuilt (a moment), SNMP isn't filtered by it.\nAnsible playbook:\n• cisco_ios_fix_snmp_acl.yml\nInputs:\n• acl_name\n• snmp_hosts\n• dry_run (true by default)\nReturns:\n• acl_name\n• was_compliant\n• entries_before\n• entries_wanted\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "8a646012-918c-5fdd-a124-aa51c55c71d0",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "056b7da1-0ec5-5be4-9e10-69c4c6aa4c08",
+            "versionId": 900,
+            "fromNode": "de30011f-2c11-505a-98aa-131c8307d662",
+            "fromHandle": "device",
+            "toNode": "ad6c02f3-4494-58eb-86e3-315f6a3ecb42",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "6d7b2899-5b89-5277-9cc7-a2260e5c576f",
+            "versionId": 900,
+            "fromNode": "ad6c02f3-4494-58eb-86e3-315f6a3ecb42",
+            "fromHandle": "output",
+            "toNode": "8a646012-918c-5fdd-a124-aa51c55c71d0",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

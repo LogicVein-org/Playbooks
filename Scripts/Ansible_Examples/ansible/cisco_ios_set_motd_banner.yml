@@ -1,0 +1,37 @@
+---
+# Set the MOTD banner (Cisco IOS / IOS-XE)
+#
+# Replaces the message-of-the-day banner with banner_text, and saves the
+# configuration. Write "\n" in banner_text to start a new line (Playbook
+# variables are single lines).
+- name: Set the MOTD banner
+  hosts: all
+  gather_facts: false
+  vars:
+    banner_text: Authorized access only.\nAll activity may be monitored and reported.
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - banner_text | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and banner_text
+        quiet: true
+
+    - name: Set the banner
+      cisco.ios.ios_banner:
+        banner: motd
+        text: "{{ banner_text | replace('\\n', '\n') }}"
+        state: present
+      register: banner
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: banner is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          banner_lines: "{{ (banner_text | replace('\\n', '\n')).splitlines() }}"
+          commands: "{{ banner.commands | default([]) }}"

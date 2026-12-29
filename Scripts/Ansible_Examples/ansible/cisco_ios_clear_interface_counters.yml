@@ -1,0 +1,32 @@
+---
+# Clear interface counters (Cisco IOS / IOS-XE)
+#
+# Resets the error and traffic counters on interface_name (or every
+# interface, if it is empty), so a later cisco_ios_interface_errors_report.yml
+# shows only new errors.
+- name: Clear interface counters
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Clear the counters
+      cisco.ios.ios_command:
+        commands:
+          - command: clear counters {{ interface_name }}
+            prompt: '\[confirm\]'
+            answer: "y"
+      register: clear
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          cleared: "{{ interface_name or 'all interfaces' }}"
+          done: "{{ clear is not skipped }}"

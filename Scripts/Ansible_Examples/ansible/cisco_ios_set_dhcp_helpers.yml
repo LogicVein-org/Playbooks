@@ -1,0 +1,50 @@
+---
+# Set the DHCP relay addresses on an interface (Cisco IOS / IOS-XE)
+#
+# Makes the `ip helper-address` list on interface_name (usually an SVI)
+# exactly helpers (comma-separated), for a DHCP server move.
+- name: Set DHCP helper addresses
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    helpers: 10.50.10.5,10.50.11.5
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+          - helpers | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, interface_name, and helpers
+        quiet: true
+
+    - name: Get the interface
+      cisco.ios.ios_command:
+        commands: show running-config interface {{ interface_name }}
+      register: show
+      check_mode: false
+
+    - name: Work out the changes
+      ansible.builtin.set_fact:
+        wanted: "{{ helpers.split(',') | map('trim') | reject('equalto', '') | list }}"
+        current: "{{ show.stdout[0] | regex_findall('ip helper-address (?:vrf \\S+ )?(\\S+)') }}"
+
+    - name: Change the helpers
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines: >-
+          {{ current | reject('in', wanted) | map('regex_replace', '^', 'no ip helper-address ') | list
+          + wanted | reject('in', current) | map('regex_replace', '^', 'ip helper-address ') | list }}
+        match: none
+        save_when: changed
+      register: config
+      when: current | sort != wanted | sort
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          helpers_before: "{{ current }}"
+          helpers_after: "{{ wanted }}"
+          commands: "{{ config.commands | default([]) }}"

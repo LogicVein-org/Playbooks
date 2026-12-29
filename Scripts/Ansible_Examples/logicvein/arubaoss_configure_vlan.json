@@ -1,0 +1,348 @@
+{
+    "versionId": -2,
+    "visualScriptId": "e0f524f2-51bb-58c3-be71-a844c9109514",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - ArubaOS-Switch - Configure a VLAN",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Create or update a VLAN and its ports (ArubaOS-Switch / HP ProCurve)",
+    "nodes": [
+        {
+            "nodeId": "80c6e8e7-bf0f-5491-a900-d29c6eb60ec9",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "vlan": {
+                                "value": ""
+                            },
+                            "vlan_name": {
+                                "value": ""
+                            },
+                            "untagged_ports": {
+                                "value": ""
+                            },
+                            "tagged_ports": {
+                                "value": ""
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "0c8e1e9e-812f-5a85-b286-8c5aeab0f048",
+                            "name": "vlan",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "4148d7fc-796a-5121-84c0-44423085607c",
+                            "name": "vlan_name",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "c24f275c-fd64-5da3-98c6-6af422864ccd",
+                            "name": "untagged_ports",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "f758c84d-9890-5037-bda2-8c5733486671",
+                            "name": "tagged_ports",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "f5ef4e3c-b8c7-5219-a253-55ee948a6bb0",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "7eff9e12-7a83-5f55-a815-7f9432c55ae7",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"arubaoss_configure_vlan.yml\",\n    {\n        \"vlan\": lvi.get(\"vlan\", default=\"\"),\n        \"vlan_name\": lvi.get(\"vlan_name\", default=\"\"),\n        \"untagged_ports\": lvi.get(\"untagged_ports\", default=\"\"),\n        \"tagged_ports\": lvi.get(\"tagged_ports\", default=\"\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "b0548478-9b2b-568e-bdeb-596357e983a3",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Create or update a VLAN and its ports (ArubaOS-Switch / HP ProCurve)<br>Creates the VLAN if needed, sets its name, and adds untagged_ports and tagged_ports (port lists such as 1-4,7 or A1; either may be empty), then saves the configuration. A port made untagged here leaves the VLAN it was untagged in before.<br>Ansible playbook:<br>• arubaoss_configure_vlan.yml<br>Inputs:<br>• vlan (required)<br>• vlan_name (required)<br>• untagged_ports (required)<br>• tagged_ports (required)<br>• dry_run (true by default)<br>Returns:<br>• vlan<br>• created<br>• commands</span>",
+                "plainText": "Create or update a VLAN and its ports (ArubaOS-Switch / HP ProCurve)\nCreates the VLAN if needed, sets its name, and adds untagged_ports and tagged_ports (port lists such as 1-4,7 or A1; either may be empty), then saves the configuration. A port made untagged here leaves the VLAN it was untagged in before.\nAnsible playbook:\n• arubaoss_configure_vlan.yml\nInputs:\n• vlan (required)\n• vlan_name (required)\n• untagged_ports (required)\n• tagged_ports (required)\n• dry_run (true by default)\nReturns:\n• vlan\n• created\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "7cdb20c0-a297-5987-a212-3a931381ca70",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "1f0f6b54-52ea-56f5-81db-80adfaad7f6c",
+            "versionId": 900,
+            "fromNode": "80c6e8e7-bf0f-5491-a900-d29c6eb60ec9",
+            "fromHandle": "device",
+            "toNode": "7eff9e12-7a83-5f55-a815-7f9432c55ae7",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "fdee2443-84b5-59fe-8a2a-eed1d6986c76",
+            "versionId": 900,
+            "fromNode": "7eff9e12-7a83-5f55-a815-7f9432c55ae7",
+            "fromHandle": "output",
+            "toNode": "7cdb20c0-a297-5987-a212-3a931381ca70",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

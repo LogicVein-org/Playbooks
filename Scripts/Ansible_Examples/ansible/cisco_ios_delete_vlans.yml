@@ -1,0 +1,56 @@
+---
+# Delete VLANs (Cisco IOS / IOS-XE)
+#
+# Deletes the VLANs in vlan_ids (comma-separated). A VLAN that still has
+# access ports is refused, unless force=true; VLAN 1 can't be deleted.
+- name: Delete VLANs
+  hosts: all
+  gather_facts: false
+  vars:
+    vlan_ids: ""
+    force: "false"
+  tasks:
+    - name: Parse the VLAN IDs
+      ansible.builtin.set_fact:
+        ids: "{{ vlan_ids.split(',') | map('trim') | reject('equalto', '') | map('int') | list }}"
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - ids | length > 0
+          - ids | select('le', 1) | list | length == 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and vlan_ids (not VLAN 1)
+        quiet: true
+
+    - name: Get the VLANs
+      cisco.ios.ios_command:
+        commands: show vlan brief
+      register: show
+      check_mode: false
+
+    - name: Find the VLANs in use
+      ansible.builtin.set_fact:
+        existing: "{{ show.stdout[0] | regex_findall('(?m)^(\\d+)\\s') | map('int') | list }}"
+        in_use: "{{ show.stdout[0] | regex_findall('(?m)^(\\d+) +\\S+ +\\S+ +\\S') | map('int') | list }}"
+
+    - name: Refuse VLANs that still have ports
+      ansible.builtin.assert:
+        that: force | bool or ids | select('in', in_use) | list | length == 0
+        fail_msg: "VLANs {{ ids | select('in', in_use) | join(', ') }} still have access ports; move them or set force=true"
+        quiet: true
+
+    - name: Delete the VLANs
+      cisco.ios.ios_config:
+        lines: "{{ ids | select('in', existing) | map('string') | map('regex_replace', '^', 'no vlan ') | list }}"
+        match: none
+        save_when: changed
+      register: config
+      when: ids | select('in', existing) | list | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          deleted: "{{ ids | select('in', existing) | list }}"
+          not_found: "{{ ids | reject('in', existing) | list }}"
+          commands: "{{ config.commands | default([]) }}"

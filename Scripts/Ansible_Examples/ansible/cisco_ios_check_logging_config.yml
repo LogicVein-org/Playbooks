@@ -1,0 +1,46 @@
+---
+# Check the logging configuration (Cisco IOS / IOS-XE)
+#
+# Checks that every host in logging_hosts receives syslog, that the trap
+# level is at least trap_level, that the local buffer is on, and that log
+# messages carry timestamps.
+- name: Check the logging configuration
+  hosts: all
+  gather_facts: false
+  vars:
+    logging_hosts: 10.50.10.10
+    trap_level: informational
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the logging configuration
+      cisco.ios.ios_command:
+        commands: show running-config | include ^logging|^service timestamps
+      register: show
+
+    - name: Read it
+      ansible.builtin.set_fact:
+        configured_hosts: >-
+          {{ show.stdout[0] | regex_findall('(?m)^logging (?:host )?(?:vrf \S+ )?(\d+\.\d+\.\d+\.\d+|[a-zA-Z][\w.-]*\.[a-z]+)(?=\s|$)') }}
+        trap: "{{ show.stdout[0] | regex_findall('(?m)^logging trap (\\S+)') | first | default('informational') }}"
+        levels: [emergencies, alerts, critical, errors, warnings, notifications, informational, debugging]
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ violations | length == 0 }}"
+          violations: "{{ violations }}"
+          configured_hosts: "{{ configured_hosts }}"
+          trap_level: "{{ trap }}"
+      vars:
+        trap_rank: "{{ levels.index(trap) if trap in levels else trap | int }}"
+        violations: >-
+          {{ logging_hosts.split(',') | map('trim') | reject('equalto', '') | reject('in', configured_hosts)
+          | map('regex_replace', '^', 'Not logging to ') | list
+          + (['Trap level is ' ~ trap ~ ', below ' ~ trap_level] if trap_rank | int < levels.index(trap_level) else [])
+          + ([] if show.stdout[0] is search('(?m)^logging buffered') else ['The local log buffer is not configured'])
+          + ([] if show.stdout[0] is search('(?m)^service timestamps log datetime') else ['Log messages have no timestamps']) }}

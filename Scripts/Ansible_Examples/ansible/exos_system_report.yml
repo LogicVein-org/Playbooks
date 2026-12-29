@@ -1,0 +1,39 @@
+---
+# Report the system (Extreme Networks EXOS)
+#
+# Reads the name, location, system type, serial number, primary and
+# secondary image versions, the booted image and configuration, and the
+# uptime from show switch and show version.
+- name: Report the system
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'exos'
+        fail_msg: Needs an Extreme Networks EXOS switch
+        quiet: true
+
+    - name: Get the switch and version information
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop:
+        - show switch
+        - show version
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ switch | regex_findall('(?m)^SysName:\\s*(\\S.*?)\\s*$') | first | default('') }}"
+          location: "{{ switch | regex_findall('(?m)^SysLocation: *(\\S.*?)? *$') | first | default('') }}"
+          system_type: "{{ switch | regex_findall('(?m)^System Type:\\s*(\\S.*?)\\s*$') | first | default('') }}"
+          serial: "{{ version | regex_findall('(?m)^Switch\\s*:\\s*\\S+\\s+(\\S+)') | first | default('') }}"
+          primary_version: "{{ switch | regex_findall('(?m)^Primary ver:\\s*(\\S+)') | first | default('') }}"
+          secondary_version: "{{ switch | regex_findall('(?m)^Secondary ver:\\s*(\\S+)') | first | default('') }}"
+          image_booted: "{{ switch | regex_findall('(?m)^Image\\s+Booted:\\s*(\\S+)') | first | default('') }}"
+          config_booted: "{{ switch | regex_findall('(?m)^Config Booted:\\s*(\\S+)') | first | default('') }}"
+          uptime: "{{ switch | regex_findall('(?m)^System UpTime:\\s*(\\S.*?)\\s*$') | first | default('') }}"
+      vars:
+        switch: "{{ show.results[0].stdout }}"
+        version: "{{ show.results[1].stdout }}"

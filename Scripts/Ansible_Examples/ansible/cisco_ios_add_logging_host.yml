@@ -1,0 +1,45 @@
+---
+# Add a missing syslog host (Cisco IOS / IOS-XE)
+#
+# Reads `show logging`; if logging_host isn't one of the hosts logged to,
+# adds `logging host` and saves the configuration.
+- name: Add a missing logging host
+  hosts: all
+  gather_facts: false
+  vars:
+    logging_host: 10.50.10.222
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - logging_host | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and logging_host
+        quiet: true
+
+    - name: Get the logging configuration
+      cisco.ios.ios_command:
+        commands: show logging
+      register: show_logging
+      check_mode: false
+
+    - name: Find the hosts logged to
+      ansible.builtin.set_fact:
+        logging_hosts: >-
+          {{ show_logging.stdout[0] | regex_findall("Logging to '?([^\s',(]+)") | unique }}
+
+    - name: Add the logging host
+      cisco.ios.ios_config:
+        lines:
+          - logging host {{ logging_host }}
+        save_when: changed
+      register: config
+      when: logging_host not in logging_hosts
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          logging_host: "{{ logging_host }}"
+          already_present: "{{ logging_host in logging_hosts }}"
+          logging_hosts_before: "{{ logging_hosts }}"
+          commands: "{{ config.commands | default([]) }}"

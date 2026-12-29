@@ -1,0 +1,44 @@
+---
+# Check the OSPF flood pacing timer (Cisco IOS / IOS-XE)
+#
+# Reads `show ip ospf` and flags each OSPF process whose flood pacing timer
+# is below min_flood_pacing_msecs. A device without OSPF is compliant.
+- name: Check the OSPF flood pacing timer
+  hosts: all
+  gather_facts: false
+  vars:
+    min_flood_pacing_msecs: "30"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the OSPF processes
+      cisco.ios.ios_command:
+        commands: show ip ospf
+      register: show_ospf
+
+    - name: Read each process's timer
+      ansible.builtin.set_fact:
+        timers: >-
+          {{ show_ospf.stdout[0]
+          | regex_findall('(?i)Routing Process "ospf (\d+)"[\s\S]*?flood pacing timer (\d+) msec') }}
+
+    - name: Find the processes below the minimum
+      ansible.builtin.set_fact:
+        low: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- for process, msecs in timers if msecs | int < min_flood_pacing_msecs | int -%}
+          {%- set ns.items = ns.items + ['OSPF ' ~ process ~ ' flood pacing timer is ' ~ msecs ~ ' msecs'] -%}
+          {%- endfor -%}
+          {{ ns.items }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ low | length == 0 }}"
+          violations: "{{ low }}"
+          ospf_running: "{{ timers | length > 0 }}"
+          flood_pacing_msecs: "{{ dict(timers) }}"

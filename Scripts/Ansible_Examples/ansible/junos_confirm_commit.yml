@@ -1,0 +1,26 @@
+---
+# Confirm a pending commit confirmed (Juniper Junos, NETCONF)
+#
+# Confirms the last `commit confirmed` (from junos_commit_confirmed.yml) so
+# Junos keeps it instead of rolling it back. Run it after checking the
+# change worked; reaching the device at all already proves it can still be
+# managed.
+- name: Confirm the pending commit
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'junos'
+        fail_msg: Needs a Juniper Junos device
+        quiet: true
+
+    - name: Confirm the commit
+      juniper.device.junos_config:
+        confirm_commit: true
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          confirmed: "{{ config is not failed and not ansible_check_mode }}"

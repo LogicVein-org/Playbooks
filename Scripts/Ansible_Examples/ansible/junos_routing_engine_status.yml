@@ -1,0 +1,42 @@
+---
+# Report the routing engines' state (Juniper Junos)
+#
+# For each routing engine: its slot, mastership state, status, CPU idle
+# and memory use, from `show chassis routing-engine`. Useful before and
+# after a mastership switch or an upgrade.
+- name: Report the routing engines
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'junos'
+        fail_msg: Needs a Juniper Junos device
+        quiet: true
+
+    - name: Get the routing engines
+      juniper.device.junos_command:
+        commands: show chassis routing-engine
+      register: show
+
+    - name: Read each slot
+      ansible.builtin.set_fact:
+        engines: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for block in show.stdout[0].split('Slot ')[1:] -%}
+          {%- set ns.rows = ns.rows + [{
+            'slot': block.split(':')[0] | trim,
+            'state': block | regex_findall('Current state\s+(\S+)') | first | default(''),
+            'status': block | regex_findall('(?m)^\s*Status\s+(\S+)') | first | default(''),
+            'memory_used_percent': block | regex_findall('Memory utilization\s+(\d+)') | first | default(''),
+            'cpu_idle_percent': block | regex_findall('(?m)^\s*Idle\s+(\d+)') | first | default(''),
+            'uptime': block | regex_findall('Uptime\s+(.+)') | first | default('') | trim}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          routing_engines: "{{ engines }}"
+          dual_routing_engines: "{{ engines | length > 1 }}"
+          master_slot: "{{ engines | selectattr('state', 'search', '(?i)master|primary') | map(attribute='slot') | first | default('') }}"

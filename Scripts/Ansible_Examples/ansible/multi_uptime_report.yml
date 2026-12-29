@@ -1,0 +1,40 @@
+---
+# Report uptime and the last reload reason (any supported platform)
+#
+# Returns how long the device has been up and, where the platform reports
+# it, why it last restarted: useful after an outage to spot devices that
+# rebooted.
+- name: Report uptime
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Pick the command and patterns for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        uptime_rules:
+          ios: {command: show version, uptime: 'uptime is (.+)', reason: '(?:Last reload reason: |System returned to ROM by )(.+)'}
+          nxos: {command: show version, uptime: 'Kernel uptime is (.+)', reason: 'Reason: (.+)'}
+          eos: {command: show version, uptime: 'Uptime:\s+(.+)', reason: ''}
+          asa: {command: show version, uptime: '(?m)^\S+ up (.+)', reason: ''}
+          junos: {command: show system uptime, uptime: 'System booted: .*\((.+) ago\)', reason: ''}
+          routeros: {command: /system resource print, uptime: 'uptime: (\S+)', reason: ''}
+
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: platform in uptime_rules
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook"
+        quiet: true
+
+    - name: Get the uptime
+      ansible.netcommon.cli_command:
+        command: "{{ uptime_rules[platform].command }}"
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          platform: "{{ platform }}"
+          uptime: "{{ show.stdout | regex_findall(uptime_rules[platform].uptime) | first | default('unknown') | trim }}"
+          last_reload_reason: >-
+            {{ (show.stdout | regex_findall(uptime_rules[platform].reason) | first | default('') | trim)
+            if uptime_rules[platform].reason else '' }}

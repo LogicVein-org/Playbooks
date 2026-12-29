@@ -1,0 +1,37 @@
+---
+# Check the device runs the expected version (Cisco IOS / IOS-XE)
+#
+# Compares the version `show version` reports with target_version, e.g.
+# once a reload after an upgrade has finished. compliant means it matches.
+- name: Check the running version
+  hosts: all
+  gather_facts: false
+  vars:
+    target_version: 15.2(7)E10
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - target_version | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and target_version
+        quiet: true
+
+    - name: Get the version
+      cisco.ios.ios_command:
+        commands: show version
+      register: show
+
+    - name: Read the version and uptime
+      ansible.builtin.set_fact:
+        current_version: "{{ show.stdout[0] | regex_findall('Version ([\\w.()]+)') | first | default('unknown') }}"
+        uptime: "{{ show.stdout[0] | regex_findall('uptime is (.+)') | first | default('') | trim }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ current_version == target_version }}"
+          violations: "{{ [] if current_version == target_version else ['Running ' ~ current_version ~ ', not ' ~ target_version] }}"
+          current_version: "{{ current_version }}"
+          target_version: "{{ target_version }}"
+          uptime: "{{ uptime }}"

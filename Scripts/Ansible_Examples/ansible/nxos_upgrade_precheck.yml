@@ -1,0 +1,68 @@
+---
+# Check a Nexus switch is ready for an NX-OS upgrade (Cisco NX-OS)
+#
+# Checks that the switch isn't already running target_version, that
+# image_file is in bootflash with the expected MD5 checksum, and, if the
+# image isn't there yet, that bootflash has min_free_mb left for it. With
+# check_image=false it checks only the version and the space for the
+# image: the complete OS upgrade Playbook runs it that way before
+# uploading the image. Each problem is a
+# violation; compliant means ready to upgrade.
+- name: Check readiness for an NX-OS upgrade
+  hosts: all
+  gather_facts: false
+  vars:
+    target_version: 9.3(16)
+    image_file: nxos.9.3.16.bin
+    expected_md5: ""
+    min_free_mb: "500"
+    check_image: "true"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'nxos'
+          - target_version | length > 0 and image_file | length > 0
+        fail_msg: Needs a Cisco NX-OS device, target_version and image_file
+        quiet: true
+
+    - name: Get the version and bootflash
+      cisco.nxos.nxos_command:
+        commands:
+          - show version
+          - "dir bootflash:"
+      register: show
+
+    - name: Hash the image
+      cisco.nxos.nxos_command:
+        commands: show file bootflash:{{ image_file }} md5sum
+      register: md5
+      failed_when: false
+      vars:
+        ansible_command_timeout: 80
+      when: check_image | bool and expected_md5 | length > 0
+
+    - name: Read the state
+      ansible.builtin.set_fact:
+        current_version: "{{ show.stdout[0] | regex_findall('(?:NXOS|system):\\s+version (\\S+)') | first | default('unknown') }}"
+        image_present: "{{ show.stdout[1] is search('\\s' ~ (image_file.split(':')[-1].split('/')[-1] | regex_escape) ~ '\\s*$', multiline=true) }}"
+        free_mb: "{{ ((show.stdout[1] | regex_findall('(\\d+) bytes free') | first | default(0) | int) / 1048576) | int }}"
+        actual_md5: "{{ (md5.stdout | default(['']))[0] | regex_findall('([0-9a-fA-F]{32})') | first | default('') | lower }}"
+
+    - name: List the problems
+      ansible.builtin.set_fact:
+        problems: >-
+          {{ (['Already running ' ~ target_version] if current_version == target_version else [])
+          + ([image_file ~ ' is not in bootflash'] if check_image | bool and not image_present else [])
+          + (['MD5 of ' ~ image_file ~ ' is ' ~ (actual_md5 or 'unreadable') ~ ', expected ' ~ expected_md5 | lower]
+             if check_image | bool and expected_md5 and image_present and actual_md5 != expected_md5 | lower else [])
+          + ([] if image_present or free_mb | int >= min_free_mb | int else ['Only ' ~ free_mb ~ ' MB free in bootflash']) }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          current_version: "{{ current_version }}"
+          target_version: "{{ target_version }}"
+          free_mb: "{{ free_mb | int }}"

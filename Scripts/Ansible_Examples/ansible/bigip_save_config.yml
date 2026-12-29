@@ -1,0 +1,46 @@
+---
+# Save the running configuration (F5 BIG-IP)
+#
+# Saves the running configuration (tmsh changes take effect at once but are
+# lost at a reboot until saved), and reports the config sync status, since
+# a saved change on one device of an HA pair still needs syncing.
+- name: Save the configuration
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'bigip'
+        fail_msg: Needs an F5 BIG-IP device
+        quiet: true
+
+    - name: Find the login shell (tmsh rejects "tmsh -v", bash runs it)
+      ansible.netcommon.cli_command:
+        command: tmsh -v
+      register: shell_probe
+      failed_when: false
+      check_mode: false
+
+    - name: Prefix tmsh commands when the shell is bash
+      ansible.builtin.set_fact:
+        tmsh: "{{ '' if (shell_probe.msg | default('') ~ shell_probe.stdout | default('')) is search('Syntax Error') else 'tmsh ' }}"
+
+    - name: Save
+      ansible.netcommon.cli_command:
+        command: "{{ tmsh }}save sys config"
+      register: save
+      vars:
+        ansible_command_timeout: 60
+      when: not ansible_check_mode
+
+    - name: Get the sync status
+      ansible.netcommon.cli_command:
+        command: "{{ tmsh }}show cm sync-status"
+      register: sync
+      check_mode: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          saved: "{{ save is not skipped }}"
+          sync_status: "{{ sync.stdout | regex_findall('(?m)^Status\\s+(\\S.*?)\\s*$') | first | default('') }}"

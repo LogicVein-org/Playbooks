@@ -1,0 +1,79 @@
+---
+# Reload into a new boot image (Cisco NX-OS)
+#
+# Checks that the NX-OS boot variable already points at image_file (set it
+# with nxos_set_boot_image.yml), so the switch can't reload into its old
+# image by mistake, saves the configuration and reloads at once. NX-OS has
+# no delayed `reload in`, so the switch drops the session as it goes down:
+# the reload task counts that as success, and fails if the command returns
+# with the switch still up (an error, or the reload aborted). A dry run
+# (check mode) reloads nothing and reports in boot_ready whether the boot
+# variable is set yet; in the complete OS upgrade's dry run it isn't, as
+# setting it was only previewed.
+- name: Reload into a new boot image
+  hosts: all
+  gather_facts: false
+  vars:
+    image_file: bootflash:nxos.9.3.16.bin
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'nxos'
+          - image_file is match('^bootflash:/?\S+$')
+        fail_msg: Needs a Cisco NX-OS device, and image_file (e.g. bootflash:nxos.9.3.16.bin)
+        quiet: true
+
+    - name: Get the boot variable
+      cisco.nxos.nxos_command:
+        commands: show boot
+      register: show
+      check_mode: false
+
+    - name: Read the boot image
+      ansible.builtin.set_fact:
+        boot_image: "{{ show.stdout[0] | regex_findall('NXOS variable = (\\S+)') | first | default('') }}"
+
+    - name: Compare it with the new image
+      ansible.builtin.set_fact:
+        boot_ready: "{{ boot_image.split(':')[-1].lstrip('/') == image_file.split(':')[-1].lstrip('/') }}"
+
+    - name: Refuse to reload into another image
+      ansible.builtin.assert:
+        that: boot_ready | bool
+        fail_msg: The boot variable is {{ boot_image or 'not set' }}, not {{ image_file }}; set it first
+        quiet: true
+      when: not ansible_check_mode
+
+    - name: Save the configuration
+      cisco.nxos.nxos_command:
+        commands: copy running-config startup-config
+      when: not ansible_check_mode
+
+    - name: Reload
+      cisco.nxos.nxos_command:
+        commands:
+          - command: reload
+            prompt: '\(y/n\)\?'
+            answer: "y"
+      register: reload
+      # The switch closes the session as it reloads: only that counts as
+      # success. Output means the command returned with the switch still up
+      # (the reload aborted); any other failure (a device error, a timeout)
+      # fails the task.
+      failed_when: >-
+        reload.stdout is defined
+        or reload.msg | default('') is not search(session_dropped)
+      vars:
+        ansible_command_timeout: 30
+        # How network_cli reports the device closing the session.
+        session_dropped: '(?i)closed by the remote|connection (was )?(closed|reset|lost)|broken pipe|socket is closed|eoferror|end of file'
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          boot_image: "{{ boot_image }}"
+          boot_ready: "{{ boot_ready | bool }}"
+          reload_sent: "{{ not ansible_check_mode }}"
+          reload_message: "{{ reload.msg | default('') }}"

@@ -1,0 +1,34 @@
+---
+# Check management access settings (Extreme Networks EXOS)
+#
+# Flags the insecure or missing management settings in the configuration:
+# telnet on, SSH off, plain-HTTP web access on, SNMPv1/v2c access on, and
+# no SNTP client.
+- name: Check management access settings
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'exos'
+        fail_msg: Needs an Extreme Networks EXOS switch
+        quiet: true
+
+    - name: Get the configuration
+      ansible.netcommon.cli_command:
+        command: show configuration
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+      vars:
+        config: "{{ show.stdout }}"
+        problems: >-
+          {{ ([] if config is search('(?m)^disable telnet') else ['Telnet is enabled'])
+          + ([] if config is search('(?m)^enable ssh2') else ['SSH is disabled'])
+          + ([] if config is search('(?m)^disable web http\s*$') else ['Plain-HTTP web access is enabled'])
+          + ([] if config is search('(?m)^disable snmp access snmp-v1v2c') else ['SNMPv1/v2c access is enabled'])
+          + ([] if config is search('(?m)^enable sntp-client') else ['The SNTP client is disabled']) }}

@@ -1,0 +1,44 @@
+---
+# Check SNMP community security (Cisco IOS / IOS-XE)
+#
+# Flags SNMPv1/v2c communities that use a default name (public, private),
+# allow writes (RW), or have no ACL. Communities are reported by position
+# and first two characters only, so the report doesn't disclose them.
+- name: Check SNMP community security
+  hosts: all
+  gather_facts: false
+  vars:
+    allow_rw: "false"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the SNMP communities
+      cisco.ios.ios_command:
+        commands: show running-config | include ^snmp-server community
+      register: show
+      no_log: true
+
+    - name: Check each community
+      ansible.builtin.set_fact:
+        problems: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for line in show.stdout[0].splitlines() if line.startswith('snmp-server community ') -%}
+          {%- set words = line.split() -%}
+          {%- set label = 'Community #' ~ loop.index ~ ' (' ~ words[2][:2] ~ '...)' -%}
+          {%- if words[2] | lower in ['public', 'private'] -%}{%- set ns.rows = ns.rows + [label ~ ' uses a default name'] -%}{%- endif -%}
+          {%- if 'RW' in words and not allow_rw | bool -%}{%- set ns.rows = ns.rows + [label ~ ' allows writes (RW)'] -%}{%- endif -%}
+          {%- if words | length < 5 or words[-1] in ['RO', 'RW'] -%}{%- set ns.rows = ns.rows + [label ~ ' has no ACL'] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+        community_count: "{{ show.stdout[0].splitlines() | select('match', 'snmp-server community ') | list | length }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          community_count: "{{ community_count }}"

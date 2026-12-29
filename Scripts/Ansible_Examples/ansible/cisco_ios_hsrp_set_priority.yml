@@ -1,0 +1,47 @@
+---
+# Change an HSRP group's priority (Cisco IOS / IOS-XE)
+#
+# Sets the priority of HSRP group on interface_name (with preempt), to move
+# the active gateway between routers, e.g. lower it before maintenance and
+# raise it after.
+- name: Set HSRP priority
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    group: ""
+    priority: "110"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+          - group | length > 0 and group | int >= 0
+          - priority | int >= 1 and priority | int <= 255
+        fail_msg: Needs a Cisco IOS or IOS-XE device, interface_name, group, and priority (1-255)
+        quiet: true
+
+    - name: Get the group
+      cisco.ios.ios_command:
+        commands: show standby {{ interface_name }} {{ group | int }} brief
+      register: before
+      check_mode: false
+
+    - name: Set the priority
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - standby {{ group | int }} priority {{ priority | int }}
+          - standby {{ group | int }} preempt
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          group: "{{ group | int }}"
+          priority: "{{ priority | int }}"
+          before: "{{ before.stdout[0].splitlines() | select('search', '(Active|Standby|Speak|Listen|Init)') | list }}"
+          commands: "{{ config.commands | default([]) }}"

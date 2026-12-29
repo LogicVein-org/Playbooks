@@ -1,0 +1,200 @@
+{
+    "versionId": -2,
+    "visualScriptId": "79e23655-5856-525b-85a4-4a1b262dcd6c",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - ASA - Report resource usage",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report ASA load: connections, translations, CPU and memory (Cisco ASA)",
+    "nodes": [
+        {
+            "nodeId": "4a30c8ed-3f7c-5321-9968-9c21a0abcb62",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {},
+                    "replacements": []
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "014a9359-4a23-5b93-b578-344d86d8df2a",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"asa_resource_usage_report.yml\",\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "b6bbe6d8-32ed-57ec-86be-d4f7e019e885",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Report ASA load: connections, translations, CPU and memory (Cisco ASA)<br>Returns the current and peak connection and NAT translation counts, CPU use over 5 s / 1 min / 5 min, and free memory, to spot a firewall near its limits.<br>Ansible playbook:<br>• asa_resource_usage_report.yml<br>Returns:<br>• connections<br>• connections_peak<br>• translations<br>• translations_peak<br>• cpu_5s_percent<br>• cpu_1m_percent<br>• cpu_5m_percent<br>• memory_free_percent</span>",
+                "plainText": "Report ASA load: connections, translations, CPU and memory (Cisco ASA)\nReturns the current and peak connection and NAT translation counts, CPU use over 5 s / 1 min / 5 min, and free memory, to spot a firewall near its limits.\nAnsible playbook:\n• asa_resource_usage_report.yml\nReturns:\n• connections\n• connections_peak\n• translations\n• translations_peak\n• cpu_5s_percent\n• cpu_1m_percent\n• cpu_5m_percent\n• memory_free_percent"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "75761ccb-9619-5a48-acac-82283b64ad12",
+            "versionId": 900,
+            "fromNode": "4a30c8ed-3f7c-5321-9968-9c21a0abcb62",
+            "fromHandle": "device",
+            "toNode": "014a9359-4a23-5b93-b578-344d86d8df2a",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

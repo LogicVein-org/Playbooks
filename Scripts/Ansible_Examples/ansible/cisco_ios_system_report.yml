@@ -1,0 +1,41 @@
+---
+# Report the system (Cisco IOS / IOS-XE)
+#
+# Reads the name, location, model, serial number, software version, boot
+# image and uptime from show version and the snmp-server location in the
+# running configuration. The Cisco IOS counterpart of
+# ciscosmb_system_report.yml.
+- name: Report the system
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the version and location
+      cisco.ios.ios_command:
+        commands:
+          - show version
+          - show running-config | include ^snmp-server location
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ version | regex_findall('(?m)^(\\S+) uptime is ') | first | default('') }}"
+          location: "{{ location | regex_findall('snmp-server location (\\S.*?)\\s*$', multiline=True) | first | default('') }}"
+          model: >-
+            {{ ((version | regex_findall('Model [Nn]umber\s*:\s*(\S+)'))
+            + (version | regex_findall('(?m)^[Cc]isco (\S+) \(.*bytes of memory'))) | first | default('') }}
+          serial: >-
+            {{ ((version | regex_findall('System [Ss]erial [Nn]umber\s*:\s*(\S+)'))
+            + (version | regex_findall('Processor board ID (\S+)'))) | first | default('') }}
+          version: "{{ version | regex_findall('Cisco IOS.*?Version ([^\\s,]+)') | first | default('') }}"
+          image: "{{ version | regex_findall('System image file is \"([^\"]+)\"') | first | default('') }}"
+          uptime: "{{ version | regex_findall('(?m)^\\S+ uptime is (.+?)\\s*$') | first | default('') }}"
+      vars:
+        version: "{{ show.stdout[0] }}"
+        location: "{{ show.stdout[1] }}"

@@ -1,0 +1,368 @@
+{
+    "versionId": -2,
+    "visualScriptId": "0a6e8232-234e-5d69-adc0-9a1d6312c75c",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Multi-vendor - Check configuration lines",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Check required and forbidden configuration lines (any supported platform)",
+    "nodes": [
+        {
+            "nodeId": "7f1529b0-af2c-5a02-994d-b5a54acab99e",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "required_lines": {
+                                "value": "^service password-encryption;;^logging host"
+                            },
+                            "forbidden_lines": {
+                                "value": "^snmp-server community public;;^ip http server"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "46ee7ff3-2b72-5620-a112-c9dd57c82873",
+                            "name": "required_lines",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "^service password-encryption;;^logging host",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "bb16c5a4-9555-56a6-96d8-1a236823acd6",
+                            "name": "forbidden_lines",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "^snmp-server community public;;^ip http server",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "842857e1-ddc3-5083-8c7d-30c41e3ae97e",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"multi_check_config_lines.yml\",\n    {\n        \"required_lines\": lvi.get(\"required_lines\", default=\"^service password-encryption;;^logging host\"),\n        \"forbidden_lines\": lvi.get(\"forbidden_lines\", default=\"^snmp-server community public;;^ip http server\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "73d2b996-635f-5934-ac95-892887223767",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Check required and forbidden configuration lines (any supported platform)<br>A general compliance check: every regular expression in required_lines must match a line of the running configuration, and none in forbidden_lines may. Separate expressions with \";;\" (so they can contain commas). Each failure is a violation.<br>Ansible playbook:<br>• multi_check_config_lines.yml<br>Inputs:<br>• required_lines<br>• forbidden_lines<br>Returns:<br>• compliant<br>• violations<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Check required and forbidden configuration lines (any supported platform)\nA general compliance check: every regular expression in required_lines must match a line of the running configuration, and none in forbidden_lines may. Separate expressions with \";;\" (so they can contain commas). Each failure is a violation.\nAnsible playbook:\n• multi_check_config_lines.yml\nInputs:\n• required_lines\n• forbidden_lines\nReturns:\n• compliant\n• violations\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d9f6d1b1-41ad-56bb-8d00-a9a285e16d64",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "558829ec-71ca-589e-a75b-575321cc8a0e",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Check configuration lines: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "1df204ae-dd87-5850-874a-e7c51e4adc18",
+            "versionId": 900,
+            "fromNode": "7f1529b0-af2c-5a02-994d-b5a54acab99e",
+            "fromHandle": "device",
+            "toNode": "842857e1-ddc3-5083-8c7d-30c41e3ae97e",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "dbe49570-d1ca-558d-9d20-ee47fb903f81",
+            "versionId": 900,
+            "fromNode": "842857e1-ddc3-5083-8c7d-30c41e3ae97e",
+            "fromHandle": "output",
+            "toNode": "d9f6d1b1-41ad-56bb-8d00-a9a285e16d64",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "c07e8a6d-1bf2-5c8d-952f-e4c73eeaf6c5",
+            "versionId": 900,
+            "fromNode": "d9f6d1b1-41ad-56bb-8d00-a9a285e16d64",
+            "fromHandle": "matches",
+            "toNode": "558829ec-71ca-589e-a75b-575321cc8a0e",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

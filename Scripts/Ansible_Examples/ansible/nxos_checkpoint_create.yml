@@ -1,0 +1,39 @@
+---
+# Create a configuration checkpoint (Cisco NX-OS)
+#
+# Saves the running configuration as a named NX-OS checkpoint
+# (<prefix>-<YYYYMMDD-HHMM>) before a change, so it can be rolled back
+# with nxos_checkpoint_rollback.yml. The checkpoint's name is returned.
+- name: Create a checkpoint
+  hosts: all
+  gather_facts: false
+  vars:
+    prefix: pre-change
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'nxos'
+          - prefix is match('^[\w-]{1,40}$')
+        fail_msg: Needs a Cisco NX-OS device, and prefix (letters, digits, - and _)
+        quiet: true
+
+    - name: Name the checkpoint
+      ansible.builtin.set_fact:
+        checkpoint_name: "{{ prefix }}-{{ now(utc=true).strftime('%Y%m%d-%H%M') }}"
+
+    - name: Create it
+      cisco.nxos.nxos_command:
+        commands: checkpoint {{ checkpoint_name }}
+      when: not ansible_check_mode
+
+    - name: List the checkpoints
+      cisco.nxos.nxos_command:
+        commands: show checkpoint summary
+      register: summary
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          checkpoint_name: "{{ checkpoint_name }}"
+          checkpoints: "{{ summary.stdout[0] | regex_findall('(?m)^\\d+\\)\\s*(\\S+):') }}"

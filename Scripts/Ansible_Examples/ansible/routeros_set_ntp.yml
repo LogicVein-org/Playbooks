@@ -1,0 +1,41 @@
+---
+# Set the NTP client servers (MikroTik RouterOS 7)
+#
+# Turns the NTP client on with servers (comma-separated), if the current
+# setting differs. RouterOS 6 uses primary-ntp / secondary-ntp instead.
+- name: Set the NTP client
+  hosts: all
+  gather_facts: false
+  vars:
+    ntp_servers: 10.50.10.1,10.50.10.2
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'routeros'
+          - ntp_servers is match('^[\w.:-]+(,[\w.:-]+)*$')
+        fail_msg: Needs a MikroTik RouterOS device, and ntp_servers (comma-separated, no spaces)
+        quiet: true
+
+    - name: Get the NTP client
+      community.routeros.command:
+        commands: /system ntp client print
+      register: before
+      check_mode: false
+
+    - name: Work out whether it needs changing
+      ansible.builtin.set_fact:
+        current_servers: "{{ before.stdout[0] | regex_findall('servers: (\\S*)') | first | default('') }}"
+        enabled: "{{ before.stdout[0] is search('enabled: yes') }}"
+
+    - name: Set the servers
+      community.routeros.command:
+        commands: /system ntp client set enabled=yes servers={{ ntp_servers }}
+      when: not ansible_check_mode and (current_servers != ntp_servers or not enabled)
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          servers_before: "{{ current_servers }}"
+          servers_after: "{{ ntp_servers }}"
+          changed: "{{ current_servers != ntp_servers or not enabled }}"

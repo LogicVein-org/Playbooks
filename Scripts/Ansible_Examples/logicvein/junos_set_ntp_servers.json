@@ -1,0 +1,322 @@
+{
+    "versionId": -2,
+    "visualScriptId": "4776120a-2529-565a-810e-6dd7fbe1bae3",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Junos - Set the NTP servers",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Make the NTP servers exactly a given list (Juniper Junos, NETCONF)",
+    "nodes": [
+        {
+            "nodeId": "1beea86f-fc17-506d-bab2-c471ad7d3835",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "ntp_servers": {
+                                "value": "10.50.10.1,10.50.10.2"
+                            },
+                            "confirm_minutes": {
+                                "value": "0"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "1879dc2d-9068-541b-a5cf-128443142dca",
+                            "name": "ntp_servers",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "10.50.10.1,10.50.10.2",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "f7390b73-aedc-58d6-a65d-380ec62d1e2b",
+                            "name": "confirm_minutes",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "0",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "d96e5f8a-66a5-54b1-b649-64be7289cf8d",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "0c1f6d9e-1b35-5835-9388-3ef8bcf47958",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"junos_set_ntp_servers.yml\",\n    {\n        \"ntp_servers\": lvi.get(\"ntp_servers\", default=\"10.50.10.1,10.50.10.2\"),\n        \"confirm_minutes\": lvi.get(\"confirm_minutes\", default=\"0\"),\n    },\n    check=dry_run,\n    diff=True,\n    connection=\"ansible.netcommon.netconf\",\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "56cb8ca7-2233-57f0-bd3e-dc8f7f1a0ffd",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Make the NTP servers exactly a given list (Juniper Junos, NETCONF)<br>Replaces `system ntp server` with ntp_servers (comma-separated) in one commit. Set confirm_minutes to commit confirmed: the change rolls back on its own unless junos_confirm_commit.yml confirms it in time. Needs the NETCONF connection (the LogicVein Playbook passes it) and `set system services netconf ssh` on the device.<br>Ansible playbook:<br>• junos_set_ntp_servers.yml<br>Needs:<br>• ncclient in the sandbox, NETCONF enabled on the device<br>Inputs:<br>• ntp_servers<br>• confirm_minutes<br>• dry_run (true by default)<br>Returns:<br>• ntp_servers<br>• commit_confirmed_minutes<br>• diff</span>",
+                "plainText": "Make the NTP servers exactly a given list (Juniper Junos, NETCONF)\nReplaces `system ntp server` with ntp_servers (comma-separated) in one commit. Set confirm_minutes to commit confirmed: the change rolls back on its own unless junos_confirm_commit.yml confirms it in time. Needs the NETCONF connection (the LogicVein Playbook passes it) and `set system services netconf ssh` on the device.\nAnsible playbook:\n• junos_set_ntp_servers.yml\nNeeds:\n• ncclient in the sandbox, NETCONF enabled on the device\nInputs:\n• ntp_servers\n• confirm_minutes\n• dry_run (true by default)\nReturns:\n• ntp_servers\n• commit_confirmed_minutes\n• diff"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "525a5cbc-0079-5846-931c-725dfd6d8109",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "563dcca0-96c8-5ce0-a22e-c87018ef1153",
+            "versionId": 900,
+            "fromNode": "1beea86f-fc17-506d-bab2-c471ad7d3835",
+            "fromHandle": "device",
+            "toNode": "0c1f6d9e-1b35-5835-9388-3ef8bcf47958",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "0e9c6dad-bd92-5f1f-9f49-6cecd8417737",
+            "versionId": 900,
+            "fromNode": "0c1f6d9e-1b35-5835-9388-3ef8bcf47958",
+            "fromHandle": "output",
+            "toNode": "525a5cbc-0079-5846-931c-725dfd6d8109",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

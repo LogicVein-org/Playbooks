@@ -1,0 +1,51 @@
+---
+# Configure an access port (Arista EOS)
+#
+# Sets interface_name up as an edge access port in vlan, with a
+# description, PortFast and BPDU Guard, and no shutdown. A trunk port is
+# refused.
+- name: Configure an access port
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    vlan: ""
+    description: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'eos'
+          - interface_name is match('(?i)^et')
+          - vlan | int > 1
+        fail_msg: Needs an Arista EOS device, interface_name (e.g. Ethernet10) and vlan
+        quiet: true
+
+    - name: Get the port
+      arista.eos.eos_command:
+        commands: show running-config interfaces {{ interface_name }}
+      register: show
+      check_mode: false
+
+    - name: Refuse a trunk port
+      ansible.builtin.assert:
+        that: show.stdout[0] is not search('switchport mode trunk')
+        fail_msg: "{{ interface_name }} is a trunk port"
+        quiet: true
+
+    - name: Configure the port
+      arista.eos.eos_config:
+        parents: interface {{ interface_name }}
+        lines: >-
+          {{ (['description ' ~ description] if description else [])
+          + ['switchport mode access', 'switchport access vlan ' ~ vlan | int,
+             'spanning-tree portfast', 'spanning-tree bpduguard enable', 'no shutdown'] }}
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          vlan: "{{ vlan | int }}"
+          commands: "{{ config.commands | default([]) }}"

@@ -1,0 +1,35 @@
+---
+# Read the SNMP location (any supported platform)
+#
+# Returns the device's configured SNMP location (sysLocation), which the
+# LogicVein Playbook copies into the device's first custom field.
+- name: Read the SNMP location
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Pick the command and pattern for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        location_rules:
+          ios: {command: show running-config | include snmp-server location, pattern: 'snmp-server location (.+)'}
+          nxos: {command: show running-config | include snmp-server location, pattern: 'snmp-server location (.+)'}
+          eos: {command: show running-config | include snmp-server location, pattern: 'snmp-server location (.+)'}
+          asa: {command: show running-config snmp-server location, pattern: 'snmp-server location (.+)'}
+          junos: {command: show configuration snmp location, pattern: 'location "?([^";]+)'}
+          routeros: {command: /snmp print, pattern: 'location: (.+)'}
+
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: platform in location_rules
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook"
+        quiet: true
+
+    - name: Get the location
+      ansible.netcommon.cli_command:
+        command: "{{ location_rules[platform].command }}"
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          snmp_location: "{{ show.stdout | regex_findall(location_rules[platform].pattern) | first | default('') | trim | regex_replace('^\"|\"$', '') }}"

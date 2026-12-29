@@ -1,0 +1,68 @@
+---
+# Check that every LTM pool is up (F5 BIG-IP)
+#
+# Flags each pool in the /Common partition that isn't available, or that
+# has fewer active members than min_active_percent of its members (100 by
+# default: every member must be up). Lists every pool with its counts.
+- name: Check LTM pools
+  hosts: all
+  gather_facts: false
+  vars:
+    min_active_percent: "100"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'bigip'
+          - min_active_percent is match('^\d+$') and min_active_percent | int <= 100
+        fail_msg: Needs an F5 BIG-IP device, and min_active_percent from 0 to 100
+        quiet: true
+
+    - name: Find the login shell (tmsh rejects "tmsh -v", bash runs it)
+      ansible.netcommon.cli_command:
+        command: tmsh -v
+      register: shell_probe
+      failed_when: false
+
+    - name: Prefix tmsh commands when the shell is bash
+      ansible.builtin.set_fact:
+        tmsh: "{{ '' if (shell_probe.msg | default('') ~ shell_probe.stdout | default('')) is search('Syntax Error') else 'tmsh ' }}"
+
+    - name: Get the pool statistics
+      ansible.netcommon.cli_command:
+        command: "{{ tmsh }}show ltm pool field-fmt"
+      register: show
+
+    - name: Read each pool
+      ansible.builtin.set_fact:
+        pools: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for block in blocks if block | trim -%}
+          {%- set ns.rows = ns.rows + [{'name': block.split()[0],
+          'availability': block | regex_findall('status\.availability-state (\S+)') | first | default('unknown'),
+          'enabled': block | regex_findall('status\.enabled-state (\S+)') | first | default('unknown'),
+          'reason': block | regex_findall('status\.status-reason (.+)') | first | default('') | trim,
+          'active': block | regex_findall('(?m)^\s*active-member-cnt (\d+)') | first | default('0') | int,
+          'members': block | regex_findall('(?m)^\s*members-total (\d+)') | first | default('0') | int}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+      vars:
+        blocks: "{{ ('\n' ~ show.stdout).split('\nltm pool ')[1:] }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          pools: "{{ pools }}"
+      vars:
+        problems: >-
+          {%- set ns = namespace(found=[]) -%}
+          {%- for p in pools -%}
+          {%- if p.availability != 'available' -%}
+          {%- set ns.found = ns.found + [p.name ~ ' is ' ~ p.availability ~ (': ' ~ p.reason if p.reason else '')] -%}
+          {%- elif p.members > 0 and p.active * 100 < p.members * (min_active_percent | int) -%}
+          {%- set ns.found = ns.found + [p.name ~ ' has ' ~ p.active ~ ' of ' ~ p.members ~ ' members active'] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.found }}

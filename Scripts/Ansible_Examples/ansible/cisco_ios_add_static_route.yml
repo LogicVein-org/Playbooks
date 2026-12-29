@@ -1,0 +1,55 @@
+---
+# Add a static route if it's missing (Cisco IOS / IOS-XE)
+#
+# Adds `ip route <network> <mask> <next hop>` when the running configuration
+# doesn't have it, saves, and confirms the route is configured.
+- name: Add a static route
+  hosts: all
+  gather_facts: false
+  vars:
+    network: 192.168.40.0
+    mask: 255.255.255.0
+    next_hop: 192.168.40.254
+    route_name: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - network is match('^[\d.]+$') and mask is match('^[\d.]+$')
+          - next_hop | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and network, mask and next_hop
+        quiet: true
+
+    - name: Get the static routes
+      cisco.ios.ios_command:
+        commands: show running-config | include ^ip route
+      register: before
+      check_mode: false
+
+    - name: Work out the route line
+      ansible.builtin.set_fact:
+        route_line: ip route {{ network }} {{ mask }} {{ next_hop }}{{ (' name ' ~ route_name) if route_name else '' }}
+        route_pattern: (?m)^ip route {{ network | regex_escape }} {{ mask | regex_escape }} {{ next_hop | regex_escape }}\b
+
+    - name: Add the route
+      cisco.ios.ios_config:
+        lines:
+          - "{{ route_line }}"
+        save_when: changed
+      register: config
+      when: before.stdout[0] is not search(route_pattern)
+
+    - name: Confirm the route is configured
+      cisco.ios.ios_command:
+        commands: show running-config | include ^ip route
+      register: after
+      failed_when: after.stdout[0] is not search(route_pattern)
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          route: "{{ route_line }}"
+          already_present: "{{ before.stdout[0] is search(route_pattern) }}"
+          commands: "{{ config.commands | default([]) }}"

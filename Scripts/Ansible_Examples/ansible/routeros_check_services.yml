@@ -1,0 +1,47 @@
+---
+# Check management services (MikroTik RouterOS)
+#
+# Flags the insecure management services that are enabled: telnet, ftp,
+# www (plain HTTP) and api (plain); and SSH/winbox/www-ssl/api-ssl open to
+# any address (no allowed-address list). routeros_disable_insecure_services
+# turns the insecure ones off.
+- name: Check management services
+  hosts: all
+  gather_facts: false
+  vars:
+    insecure_services: telnet,ftp,www,api
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'routeros'
+        fail_msg: Needs a MikroTik RouterOS device
+        quiet: true
+
+    - name: Get the services
+      community.routeros.command:
+        commands: /ip service print terse
+      register: show
+
+    - name: Read each service
+      ansible.builtin.set_fact:
+        services: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for line in show.stdout[0].splitlines() if 'name=' in line -%}
+          {%- set ns.rows = ns.rows + [{'name': line | regex_findall('name=(\S+)') | first,
+          'disabled': line is search('^\s*\d+\s+[A-Z]*X'),
+          'address': line | regex_findall('address=(\S*)') | first | default('') | replace('"', '')}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          services: "{{ services }}"
+      vars:
+        problems: >-
+          {{ services | rejectattr('disabled') | selectattr('name', 'in', insecure_services.split(',') | map('trim') | list)
+          | map(attribute='name') | map('regex_replace', '$', ' is enabled') | list
+          + services | rejectattr('disabled') | rejectattr('name', 'in', insecure_services.split(',') | map('trim') | list)
+          | selectattr('address', 'equalto', '') | map(attribute='name') | map('regex_replace', '$', ' is open to any address') | list }}

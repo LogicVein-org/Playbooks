@@ -1,0 +1,39 @@
+---
+# Report interfaces with errors (Cisco NX-OS)
+#
+# Reads `show interface counters errors` and lists every interface with any
+# alignment, FCS, transmit or receive errors, undersize frames or output
+# discards, worst first.
+- name: Report interface errors
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'nxos'
+        fail_msg: Needs a Cisco NX-OS device
+        quiet: true
+
+    - name: Get the error counters
+      cisco.nxos.nxos_command:
+        commands: show interface counters errors
+      register: show
+
+    - name: Read the counters
+      ansible.builtin.set_fact:
+        with_errors: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for port, align, fcs, xmit, rcv, under, discards in show.stdout[0]
+          | regex_findall('(?m)^(\S+)\s+(\d+|--)\s+(\d+|--)\s+(\d+|--)\s+(\d+|--)\s+(\d+|--)\s+(\d+|--)\s*$') -%}
+          {%- set row = {'interface': port, 'align_errors': align | int, 'fcs_errors': fcs | int, 'xmit_errors': xmit | int,
+          'rcv_errors': rcv | int, 'undersize': under | int, 'out_discards': discards | int} -%}
+          {%- set total = row.values() | select('number') | sum -%}
+          {%- if total > 0 -%}{%- set ns.rows = ns.rows + [row | combine({'total': total})] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows | sort(attribute='total', reverse=true) }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interfaces_with_errors: "{{ with_errors | length }}"
+          errors: "{{ with_errors }}"

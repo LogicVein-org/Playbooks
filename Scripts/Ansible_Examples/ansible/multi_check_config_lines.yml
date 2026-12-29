@@ -1,0 +1,55 @@
+---
+# Check required and forbidden configuration lines (any supported platform)
+#
+# A general compliance check: every regular expression in required_lines
+# must match a line of the running configuration, and none in
+# forbidden_lines may. Separate expressions with ";;" (so they can contain
+# commas). Each failure is a violation.
+- name: Check configuration lines
+  hosts: all
+  gather_facts: false
+  vars:
+    required_lines: ^service password-encryption;;^logging host
+    forbidden_lines: ^snmp-server community public;;^ip http server
+  tasks:
+    - name: Pick the command for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        config_commands:
+          ios: show running-config
+          nxos: show running-config
+          eos: show running-config
+          asa: show running-config
+          junos: show configuration | display set
+          routeros: /export terse
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - platform in config_commands
+          - (required_lines ~ forbidden_lines) | length > 0
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook, or no lines were given"
+        quiet: true
+
+    - name: Get the configuration
+      ansible.netcommon.cli_command:
+        command: "{{ config_commands[platform] }}"
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+      vars:
+        required: "{{ required_lines.split(';;') | map('trim') | reject('equalto', '') | list }}"
+        forbidden: "{{ forbidden_lines.split(';;') | map('trim') | reject('equalto', '') | list }}"
+        problems: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for p in required if show.stdout is not search('(?m)' ~ p) -%}
+          {%- set ns.rows = ns.rows + ['Missing: ' ~ p] -%}
+          {%- endfor -%}
+          {%- for p in forbidden if show.stdout is search('(?m)' ~ p) -%}
+          {%- set ns.rows = ns.rows + ['Forbidden line present: ' ~ (show.stdout | regex_findall('(?m)' ~ p ~ '.*') | first | trim)] -%}
+          {%- endfor -%}
+          {{ ns.rows }}

@@ -1,0 +1,271 @@
+{
+    "versionId": -2,
+    "visualScriptId": "17f32bcf-09d0-580b-b259-56de5c0ea18a",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Multi-vendor - Read the SNMP location",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Read the SNMP location (any supported platform)",
+    "nodes": [
+        {
+            "nodeId": "22395126-ab1d-52c5-8b3d-6aba5faa4828",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {},
+                    "replacements": []
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "04352bf7-84d3-5548-9c7d-2f76b4cd9861",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"multi_get_snmp_location.yml\",\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "4b90de73-7100-57f0-b44c-bcd84b020e2f",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Read the SNMP location (any supported platform)<br>Returns the device's configured SNMP location (sysLocation), which the LogicVein Playbook copies into the device's first custom field.<br>Ansible playbook:<br>• multi_get_snmp_location.yml<br>Returns:<br>• snmp_location</span>",
+                "plainText": "Read the SNMP location (any supported platform)\nReturns the device's configured SNMP location (sysLocation), which the LogicVein Playbook copies into the device's first custom field.\nAnsible playbook:\n• multi_get_snmp_location.yml\nReturns:\n• snmp_location"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "8f5518c2-bc1d-5438-86eb-877d26c32012",
+            "versionId": 900,
+            "type": "update_custom",
+            "alias": "Set Custom Fields",
+            "nodeConfig": {
+                "fields": [
+                    "{snmp_location}",
+                    null,
+                    null,
+                    null,
+                    null
+                ]
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 340,
+                "data": {
+                    "name": "update_custom",
+                    "config": {
+                        "fields": {
+                            "type": "List"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "input",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None",
+                            "description": "Devices to update fields."
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "next",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": "",
+                            "description": "Devices with updated custom fields.",
+                            "emittedVariables": []
+                        }
+                    ],
+                    "category": "Output",
+                    "description": "Bulk-updates device custom fields via template expressions.",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "ac13ae3a-ff57-5dea-93e5-0ce9edee8db1",
+            "versionId": 900,
+            "fromNode": "22395126-ab1d-52c5-8b3d-6aba5faa4828",
+            "fromHandle": "device",
+            "toNode": "04352bf7-84d3-5548-9c7d-2f76b4cd9861",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "e2ef0887-b8c5-5194-ad09-43a465864e33",
+            "versionId": 900,
+            "fromNode": "04352bf7-84d3-5548-9c7d-2f76b4cd9861",
+            "fromHandle": "output",
+            "toNode": "8f5518c2-bc1d-5438-86eb-877d26c32012",
+            "toHandle": "input"
+        }
+    ],
+    "canUserEdit": true
+}

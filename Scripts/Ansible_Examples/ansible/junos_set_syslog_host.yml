@@ -1,0 +1,33 @@
+---
+# Send syslog to a host (Juniper Junos, NETCONF)
+#
+# Adds `system syslog host` for syslog_host with facility any at severity,
+# and the commit is commented. Needs the NETCONF connection.
+- name: Set a syslog host
+  hosts: all
+  gather_facts: false
+  vars:
+    syslog_host: 10.50.10.10
+    severity: notice
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'junos'
+          - syslog_host | length > 0
+          - severity in ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'any']
+        fail_msg: Needs a Juniper Junos device, syslog_host, and a severity name
+        quiet: true
+
+    - name: Configure the host
+      juniper.device.junos_config:
+        lines:
+          - set system syslog host {{ syslog_host }} any {{ severity }}
+        comment: Syslog host set by LogicVein
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          syslog_host: "{{ syslog_host }}"
+          diff: "{{ config.diff.prepared | default('') }}"

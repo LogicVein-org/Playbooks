@@ -1,0 +1,35 @@
+---
+# Report interfaces and their state (MikroTik RouterOS)
+#
+# Lists each interface with its type, whether it is running, and whether it
+# is disabled, from `/interface print terse`; enabled interfaces that aren't
+# running (no link) are listed separately.
+- name: Report interfaces
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'routeros'
+        fail_msg: Needs a MikroTik RouterOS device
+        quiet: true
+
+    - name: Get the interfaces
+      community.routeros.command:
+        commands: /interface print terse
+      register: show
+
+    - name: Read each interface
+      ansible.builtin.set_fact:
+        interfaces: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for flags, name, kind in show.stdout[0] | regex_findall('(?m)^\s*\d+\s+([A-Z]*)\s*name=(\S+)\s.*?type=(\S+)') -%}
+          {%- set ns.rows = ns.rows + [{'name': name, 'type': kind, 'running': 'R' in flags, 'disabled': 'X' in flags}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interfaces: "{{ interfaces }}"
+          enabled_not_running: "{{ interfaces | rejectattr('disabled') | rejectattr('running') | map(attribute='name') | list }}"

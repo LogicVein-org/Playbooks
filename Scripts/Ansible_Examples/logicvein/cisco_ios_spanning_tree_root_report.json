@@ -1,0 +1,217 @@
+{
+    "versionId": -2,
+    "visualScriptId": "4f3863c2-67d3-5472-a8d8-7e484a96d882",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Report the spanning-tree roots",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report the spanning-tree root for each VLAN (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "3bb32faa-c59d-5b10-87a4-0509c231a80d",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "expected_root_mac": {
+                                "value": ""
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "6bf37b75-2a3a-56cf-98aa-89d195406bbf",
+                            "name": "expected_root_mac",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "1c7ab84b-9eda-531d-86c2-a71ce80bab2b",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_spanning_tree_root_report.yml\",\n    {\n        \"expected_root_mac\": lvi.get(\"expected_root_mac\", default=\"\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "7b3e88e5-7b83-5b82-a67e-d3024d6df4e2",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Report the spanning-tree root for each VLAN (Cisco IOS / IOS-XE)<br>For each VLAN: the root bridge's priority and MAC address, the root cost, and the root port. A VLAN with no root port is one this switch is root for. Set expected_root_mac to flag VLANs whose root is another bridge.<br>Ansible playbook:<br>• cisco_ios_spanning_tree_root_report.yml<br>Inputs:<br>• expected_root_mac (required)<br>Returns:<br>• vlans<br>• root_for_vlans<br>• unexpected_root_vlans</span>",
+                "plainText": "Report the spanning-tree root for each VLAN (Cisco IOS / IOS-XE)\nFor each VLAN: the root bridge's priority and MAC address, the root cost, and the root port. A VLAN with no root port is one this switch is root for. Set expected_root_mac to flag VLANs whose root is another bridge.\nAnsible playbook:\n• cisco_ios_spanning_tree_root_report.yml\nInputs:\n• expected_root_mac (required)\nReturns:\n• vlans\n• root_for_vlans\n• unexpected_root_vlans"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "d3e0b382-d34d-5e8a-b891-00ca78490d89",
+            "versionId": 900,
+            "fromNode": "3bb32faa-c59d-5b10-87a4-0509c231a80d",
+            "fromHandle": "device",
+            "toNode": "1c7ab84b-9eda-531d-86c2-a71ce80bab2b",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

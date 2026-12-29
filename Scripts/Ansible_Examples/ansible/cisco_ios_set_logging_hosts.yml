@@ -1,0 +1,52 @@
+---
+# Set the syslog hosts and levels (Cisco IOS / IOS-XE)
+#
+# Makes the `logging host` entries exactly logging_hosts (comma-separated),
+# sets the trap level and local buffer, and turns on timestamps with
+# milliseconds, so every device logs the same way.
+- name: Set the logging hosts
+  hosts: all
+  gather_facts: false
+  vars:
+    logging_hosts: 10.50.10.10
+    trap_level: informational
+    buffer_size: "64000"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - logging_hosts | length > 0
+          - trap_level in ['emergencies', 'alerts', 'critical', 'errors', 'warnings', 'notifications', 'informational', 'debugging']
+          - buffer_size | int >= 4096
+        fail_msg: Needs a Cisco IOS or IOS-XE device, logging_hosts, a trap_level name and buffer_size of at least 4096
+        quiet: true
+
+    - name: Get the logging hosts
+      cisco.ios.ios_command:
+        commands: show running-config | include ^logging host
+      register: show
+      check_mode: false
+
+    - name: Work out the host changes
+      ansible.builtin.set_fact:
+        wanted: "{{ logging_hosts.split(',') | map('trim') | reject('equalto', '') | list }}"
+        current_lines: "{{ show.stdout[0].splitlines() | map('trim') | select('match', 'logging host ') | list }}"
+
+    - name: Set the logging configuration
+      cisco.ios.ios_config:
+        lines: >-
+          {{ current_lines | reject('search', '\s(' ~ (wanted | map('regex_escape') | join('|')) ~ ')(\s|$)')
+          | map('regex_replace', '^', 'no ') | list
+          + wanted | map('regex_replace', '^', 'logging host ') | list
+          + ['logging trap ' ~ trap_level, 'logging buffered ' ~ buffer_size | int,
+             'service timestamps log datetime msec localtime show-timezone'] }}
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          logging_hosts: "{{ wanted }}"
+          hosts_before: "{{ current_lines }}"
+          commands: "{{ config.commands | default([]) }}"

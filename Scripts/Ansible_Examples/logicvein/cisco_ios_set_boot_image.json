@@ -1,0 +1,322 @@
+{
+    "versionId": -2,
+    "visualScriptId": "72db4f40-4b2b-5c5a-a118-327c74a4a7a6",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Set the boot image",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Set the boot image (Cisco IOS, bundle mode)",
+    "nodes": [
+        {
+            "nodeId": "c0a254a7-3bfc-5328-b059-1a73b0eef2ab",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "image_file": {
+                                "value": "flash:c2960x-universalk9-mz.152-7.E10.bin"
+                            },
+                            "keep_fallback": {
+                                "value": "true"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "204c3954-ca09-5aae-bbd9-5477febc1724",
+                            "name": "image_file",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "flash:c2960x-universalk9-mz.152-7.E10.bin",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "33cac5f5-fac3-56e2-988c-cd156aeb469b",
+                            "name": "keep_fallback",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "8ae1711b-82a5-5443-9a87-7ea9baab8242",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "37038d2b-91f7-5046-b6fb-d6f62cc1c180",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_set_boot_image.yml\",\n    {\n        \"image_file\": lvi.get(\"image_file\", default=\"flash:c2960x-universalk9-mz.152-7.E10.bin\"),\n        \"keep_fallback\": lvi.get(\"keep_fallback\", default=\"true\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "c6f793d8-90b5-58bd-95ac-5a72c22b8378",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Set the boot image (Cisco IOS, bundle mode)<br>Makes image_file the first `boot system` entry, keeping the current image as a fallback (keep_fallback=true), and saves the configuration. The new image is used at the next reload (see cisco_ios_schedule_reload.yml). Devices booting packages.conf (IOS-XE INSTALL mode) are refused: upgrade those with `install add ... activate commit`.<br>Ansible playbook:<br>• cisco_ios_set_boot_image.yml<br>Inputs:<br>• image_file<br>• keep_fallback<br>• dry_run (true by default)<br>Returns:<br>• running_image<br>• boot_lines_before<br>• boot_lines_after<br>• commands</span>",
+                "plainText": "Set the boot image (Cisco IOS, bundle mode)\nMakes image_file the first `boot system` entry, keeping the current image as a fallback (keep_fallback=true), and saves the configuration. The new image is used at the next reload (see cisco_ios_schedule_reload.yml). Devices booting packages.conf (IOS-XE INSTALL mode) are refused: upgrade those with `install add ... activate commit`.\nAnsible playbook:\n• cisco_ios_set_boot_image.yml\nInputs:\n• image_file\n• keep_fallback\n• dry_run (true by default)\nReturns:\n• running_image\n• boot_lines_before\n• boot_lines_after\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "a0e4d56b-418f-5d69-90aa-05950fd0c0d2",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "20dfdae5-5dfc-5239-824f-c3f4f1e53951",
+            "versionId": 900,
+            "fromNode": "c0a254a7-3bfc-5328-b059-1a73b0eef2ab",
+            "fromHandle": "device",
+            "toNode": "37038d2b-91f7-5046-b6fb-d6f62cc1c180",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "d96d30f2-0b62-5505-9f6a-7ee48d49a6b6",
+            "versionId": 900,
+            "fromNode": "37038d2b-91f7-5046-b6fb-d6f62cc1c180",
+            "fromHandle": "output",
+            "toNode": "a0e4d56b-418f-5d69-90aa-05950fd0c0d2",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

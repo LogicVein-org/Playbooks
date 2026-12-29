@@ -1,0 +1,59 @@
+---
+# Add entries to a named extended ACL (Cisco IOS / IOS-XE)
+#
+# Adds entries (semicolon-separated ACE text, e.g. "permit tcp host
+# 10.1.1.10 any eq 443; deny ip host 192.0.2.66 any") to the extended ACL
+# acl_name, with sequence numbers from start_sequence in steps of 10, so
+# they land in a known place. Entries already in the ACL are skipped.
+- name: Add ACL entries
+  hosts: all
+  gather_facts: false
+  vars:
+    acl_name: ""
+    entries: ""
+    start_sequence: "500"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - acl_name is match('^\S+$')
+          - entries | length > 0
+          - start_sequence | int > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, acl_name, entries and start_sequence
+        quiet: true
+
+    - name: Get the ACL
+      cisco.ios.ios_command:
+        commands: show ip access-lists {{ acl_name }}
+      register: show
+      check_mode: false
+
+    - name: Work out the new entries
+      ansible.builtin.set_fact:
+        current: >-
+          {{ show.stdout[0] | regex_findall('(?m)^\s+\d+ ([^(]*?)\s*(?:\(\d+ match\S*\))?\s*$')
+          | map('regex_replace', '\s+', ' ') | list }}
+        wanted: "{{ entries.split(';') | map('trim') | reject('equalto', '') | map('regex_replace', '\\s+', ' ') | list }}"
+
+    - name: Add them
+      cisco.ios.ios_config:
+        parents: ip access-list extended {{ acl_name }}
+        lines: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for e in wanted | reject('in', current) -%}
+          {%- set ns.rows = ns.rows + [(start_sequence | int + (loop.index0 * 10)) ~ ' ' ~ e] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+        match: none
+        save_when: changed
+      register: config
+      when: wanted | reject('in', current) | list | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          acl_name: "{{ acl_name }}"
+          added: "{{ wanted | reject('in', current) | list }}"
+          already_present: "{{ wanted | select('in', current) | list }}"
+          commands: "{{ config.commands | default([]) }}"

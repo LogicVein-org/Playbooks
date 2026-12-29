@@ -1,0 +1,36 @@
+---
+# Report router health (MikroTik RouterOS)
+#
+# Returns RouterOS version, board, uptime, CPU load, free memory and
+# storage, and (where the hardware reports it) voltage and temperature.
+- name: Report router health
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'routeros'
+        fail_msg: Needs a MikroTik RouterOS device
+        quiet: true
+
+    - name: Get the resources and health
+      community.routeros.command:
+        commands:
+          - /system resource print
+          - /system health print
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          version: "{{ res | regex_findall('version: (\\S+)') | first | default('') }}"
+          board: "{{ res | regex_findall('board-name: (.+)') | first | default('') | trim }}"
+          uptime: "{{ res | regex_findall('uptime: (\\S+)') | first | default('') }}"
+          cpu_load_percent: "{{ res | regex_findall('cpu-load: (\\d+)%') | first | default('') }}"
+          free_memory: "{{ res | regex_findall('free-memory: (\\S+)') | first | default('') }}"
+          total_memory: "{{ res | regex_findall('total-memory: (\\S+)') | first | default('') }}"
+          free_hdd_space: "{{ res | regex_findall('free-hdd-space: (\\S+)') | first | default('') }}"
+          voltage: "{{ show.stdout[1] | regex_findall('voltage\\S*\\s+(\\S+)') | first | default('') }}"
+          temperature: "{{ show.stdout[1] | regex_findall('temperature\\S*\\s+(\\S+)') | first | default('') }}"
+      vars:
+        res: "{{ show.stdout[0] }}"

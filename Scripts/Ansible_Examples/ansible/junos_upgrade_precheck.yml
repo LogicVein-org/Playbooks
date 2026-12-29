@@ -1,0 +1,61 @@
+---
+# Check a Junos device is ready for an upgrade (Juniper Junos)
+#
+# Checks that the device isn't already running target_version, that the
+# package is in /var/tmp, that /var isn't over max_var_used_percent full
+# (a violation too if show system storage has no /var line to read), and
+# that there are no major chassis alarms. Each problem is a violation;
+# compliant means ready to upgrade. Runs over network_cli.
+- name: Check readiness for a Junos upgrade
+  hosts: all
+  gather_facts: false
+  vars:
+    target_version: 21.2R3.8
+    package: /var/tmp/jinstall-ppc-21.2R3.8-signed.tgz
+    max_var_used_percent: "85"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'junos'
+          - target_version | length > 0 and package is match('^/')
+        fail_msg: Needs a Juniper Junos device, target_version, and package (a full path)
+        quiet: true
+
+    - name: Get the version, package, storage and alarms
+      juniper.device.junos_command:
+        commands:
+          - show version
+          - file list {{ package }}
+          - show system storage
+          - show chassis alarms
+      register: show
+
+    - name: Read the state
+      ansible.builtin.set_fact:
+        current_version: "{{ show.stdout[0] | regex_findall('(?:Junos: |JUNOS Software Release \\[)([\\w.-]+)') | first | default('unknown') }}"
+        package_present: "{{ show.stdout[1] is not search('No such file') and show.stdout[1] is search(package.split('/')[-1] | regex_escape) }}"
+        var_readings: "{{ show.stdout[2] | regex_findall('(?m)(\\d+)%\\s+\\S*/var\\s*$') | map('int') | list }}"
+        major_alarms: "{{ show.stdout[3] | regex_findall('(?m)^.*\\sMajor\\s+(.+)$') }}"
+
+    - name: List the problems
+      vars:
+        var_used_percent: "{{ var_readings | max if var_readings | length else 0 }}"
+      ansible.builtin.set_fact:
+        problems: >-
+          {{ (['Already running ' ~ target_version] if current_version == target_version else [])
+          + ([] if package_present else [package ~ ' is not on the device'])
+          + (['/var usage could not be read from show system storage'] if var_readings | length == 0 else [])
+          + (['/var is ' ~ var_used_percent ~ '% used'] if var_used_percent | int > max_var_used_percent | int else [])
+          + (major_alarms | map('regex_replace', '^', 'Major alarm: ') | list) }}
+
+    - name: Report
+      vars:
+        var_used_percent: "{{ var_readings | max if var_readings | length else 0 }}"
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          current_version: "{{ current_version }}"
+          target_version: "{{ target_version }}"
+          var_used_percent: "{{ var_used_percent | int if var_readings | length else 'unknown' }}"
