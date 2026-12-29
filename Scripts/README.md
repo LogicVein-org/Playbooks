@@ -19,17 +19,19 @@ To run Ansible playbooks, finish these steps, then see
 
 | Playbook | What it shows |
 |---|---|
-| Script - List Device Properties | Read the device's properties, and use one in the next node |
-| Script - Output Metadata | Show everything a script receives |
-| Script - Output Metadata - Plain Python | The same without the library: read `in.json`, the file the sandbox passes to each script |
-| Script - Check Flash Capacity | Work out free space from command output, and save it in custom fields |
-| Script - Fix SNMP ACL | Compare the stored configuration with the correct ACL, and fix the device if it differs |
+| [list_device_properties](list_device_properties.json) | Read the device's properties, and use one in the next node |
+| [output_metadata](output_metadata.json) | Show everything a script receives |
+| [output_metadata_plain_python](output_metadata_plain_python.json) | The same without the library: read `in.json`, the file the sandbox passes to each script |
+| [check_flash_capacity](check_flash_capacity.json) | Work out free space from command output, and save it in custom fields |
+| [fix_snmp_acl](fix_snmp_acl.json) | Compare the stored configuration with the correct ACL, and fix the device if it differs |
 
-- All but the Plain Python one use `lvi-script-sandbox-utils`, installed in
+- In ThirdEye their names start with **Script -**, such as **Script - Check Flash
+  Capacity**.
+- All but the plain Python one use `lvi-script-sandbox-utils`, installed in
   [step 3](#3-install-lvi-script-sandbox-utils).
 - The Ansible examples are in [Ansible_Examples](Ansible_Examples/README.md).
 - **Choose your own devices** in the Device Search node before running one.
-- **Fix SNMP ACL** changes the device: put your own ACL in its script first.
+- **fix_snmp_acl** changes the device: put your own ACL in its script first.
 
 ## 1. Install the sandbox
 
