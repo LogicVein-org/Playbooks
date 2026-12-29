@@ -17,20 +17,22 @@ To run Ansible playbooks, finish these steps, then see
 
 ## Examples in this folder
 
-| Playbook | What it shows | Needs |
-|---|---|---|
-| Script - Ansible - Show Version | Run an Ansible playbook file | This library, Ansible |
-| Script - Ansible - Show Version - Inline YAML | Run an Ansible playbook written in the script | This library, Ansible |
-| Script - Ansible - Set SNMP Location | Pass a value to an Ansible playbook | This library, Ansible |
-| Script - Ansible - Reset Interface | Shut down an interface and bring it back up | This library, Ansible |
-| Script - Output Metadata | Show everything a script receives | Nothing extra |
-| Script - List Device Properties | Read the device's properties | The older `logicvein` module |
-| Script - Check Flash Capacity | Work out free space from command output | The older `logicvein` module |
-| Script - Fix SNMP ACL | Build configuration commands from command output | The older `logicvein` module |
-| Script - Meraki - Configure Z Series | Run a script file with rules set in the Playbook | Your own `scripts/apply_z_series_firewall_rules.py` (not included) |
+| Playbook | What it shows |
+|---|---|
+| Script - List Device Properties | Read the device's properties, and use one in the next node |
+| Script - Output Metadata | Show everything a script receives |
+| Script - Check Flash Capacity | Work out free space from command output, and save it in custom fields |
+| Script - Fix SNMP ACL | Compare the stored configuration with the correct ACL, and fix the device if it differs |
+| Script - Ansible - Show Version | Run an Ansible playbook file |
+| Script - Ansible - Show Version - Inline YAML | Run an Ansible playbook written in the script |
+| Script - Ansible - Set SNMP Location | Pass a value to an Ansible playbook |
+| Script - Ansible - Reset Interface | Shut down an interface and bring it back up |
 
-- **This library** is `lvi-script-sandbox-utils`, installed in [step 3](#3-install-lvi-script-sandbox-utils).
-  It doesn't include the older `logicvein` module; for new scripts, use this library.
+- They all use `lvi-script-sandbox-utils`, installed in
+  [step 3](#3-install-lvi-script-sandbox-utils). The Ansible ones also need
+  [Ansible](Ansible_Examples/README.md#1-install-ansible).
+- **Choose your own devices** in the Device Search node before running one.
+- **Fix SNMP ACL** changes the device: put your own ACL in its script first.
 - The Ansible examples that run a file show its text in a Memo node. Save that text in
   the sandbox's `scripts/ansible/` folder, under the name the script uses.
 - **Reset Interface** cuts the connection if you give it the interface the device is
