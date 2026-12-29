@@ -27,6 +27,11 @@ To run Ansible playbooks, finish these steps, then see
 | [output_metadata_plain_python](output_metadata_plain_python.json) | The same without the library: read `in.json`, the file the sandbox passes to each script |
 | [check_flash_capacity](check_flash_capacity.json) | Work out free space from command output, and save it in custom fields |
 | [fix_snmp_acl](fix_snmp_acl.json) | Compare the stored configuration with the correct ACL, and fix the device if it differs |
+| [compare_before_and_after](compare_before_and_after.json) | Make a change, then report the interfaces and OSPF or BGP neighbors that stopped working |
+| [describe_interfaces_from_neighbors](describe_interfaces_from_neighbors.json) | Write a command for each interface: its description, from the CDP or LLDP neighbor on it |
+| [find_unused_switch_ports](find_unused_switch_ports.json) | Work out from dates and counters which ports nothing has used for 90 days, and shut them down if asked |
+| [audit_access_lists](audit_access_lists.json) | Find access list rules that never match, or that permit everything, and raise a compliance violation |
+| [trace_host_to_switch_port](trace_host_to_switch_port.json) | Ask the netLD API which switch port an IP address is on, and post it to chat |
 
 - In netLD their names start with **Script -**, such as **Script - Check Flash
   Capacity**.
@@ -39,8 +44,20 @@ To run Ansible playbooks, finish these steps, then see
   the fix isn't sent.
 - **check_flash_capacity** overwrites custom fields on every device it runs on. Choose
   which ones in its **Set Custom Fields** node first.
-- **output_metadata_plain_python** prints the input as Python text, only for you to
-  look at. Later nodes can't use it; for that, use output_metadata.
+- **output_metadata_plain_python** prints the input as Python text. A script's plain
+  printed text becomes the node's `{result}`; to return named variables, print JSON
+  or use the library.
+- **compare_before_and_after** runs the commands in its `change_commands` input, with `;`
+  between them. The default, `show clock`, changes nothing.
+- **describe_interfaces_from_neighbors** and **find_unused_switch_ports** only show what
+  they would do until you set `dry_run` to `false` in the Device Search node. Read that
+  first: find_unused_switch_ports shuts ports down.
+- **describe_interfaces_from_neighbors** and **trace_host_to_switch_port** use the netLD
+  API, so the sandbox needs an API key. They read the neighbors, ARP and MAC tables netLD
+  has already collected, so those must be up to date.
+- **trace_host_to_switch_port** looks for one host: pick a single device, any one in the
+  network to search, or it posts the same answer once for each device.
+- **Set your own address or webhook** in the Send Results or Post to Chat node.
 
 ## 1. Install the sandbox
 
@@ -182,8 +199,8 @@ Three rules:
 
 - **Return results once, at the end.** Call `lvi.set()` or `lvi.set_raw()` a single
   time, with everything the Playbook needs.
-- **Don't use `print()`.** Extra output breaks the results, and anything written to
-  stderr fails the node. Use `lvi.log()`.
+- **Don't mix in `print()`.** Extra text spoils the results `lvi.set()` sends, and
+  anything written to stderr fails the node. Use `lvi.log()`.
 - **Variables are text.** Convert numbers yourself: `int(lvi.get("threshold"))`.
 
 ## If something goes wrong
