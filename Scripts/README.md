@@ -31,7 +31,13 @@ To run Ansible playbooks, finish these steps, then see
   [step 3](#3-install-lvi-script-sandbox-utils).
 - The Ansible examples are in [Ansible_Examples](Ansible_Examples/README.md).
 - **Choose your own devices** in the Device Search node before running one.
-- **fix_snmp_acl** changes the device: put your own ACL in its script first.
+- **fix_snmp_acl** changes the device. Put your own ACL in its script first. If you
+  change the ACL's name, change it in the **Do Commands Contain ACL?** node too, or
+  the fix isn't sent.
+- **check_flash_capacity** overwrites custom fields on every device it runs on. Choose
+  which ones in its **Set Custom Fields** node first.
+- **output_metadata_plain_python** prints the input as Python text, only for you to
+  look at. Later nodes can't use it; for that, use output_metadata.
 
 ## 1. Install the sandbox
 
