@@ -22,6 +22,7 @@ troubleshooting and OS upgrades.
 |---|---|---|
 | [`ansible/`](ansible) | The Ansible playbooks (`.yml`) and their settings, `ansible.cfg` | The sandbox's `scripts/ansible/` folder |
 | [`logicvein/`](logicvein) | The LogicVein Playbooks (`.json`): one for each Ansible playbook, and five that run a whole OS upgrade | Import into ThirdEye |
+| This folder | Four [short examples](#short-examples) (`Playbook_Script - Ansible - ....json`) to learn from | Import into ThirdEye |
 
 A pair has the same name: `logicvein/multi_show_version.json` runs
 `ansible/multi_show_version.yml`. The start of the name is the platform:
@@ -210,7 +211,25 @@ result = lvi.run_ansible("""
 | Connect to an old device that needs old SSH algorithms | `lvi.run_ansible("show_clock.yml", legacy_ssh=True)` |
 | Allow more than 90 seconds | `lvi.run_ansible("show_clock.yml", timeout=300)`, with a longer `SCRIPT_TIMEOUT` on the sandbox |
 
-More short examples, such as setting the SNMP location, are in the [Scripts](..) folder.
+### Short examples
+
+Four small LogicVein Playbooks in this folder, for Cisco IOS and IOS-XE, show the same
+things in ThirdEye:
+
+| Playbook | What it shows | Save its YAML as |
+|---|---|---|
+| Script - Ansible - Show Version | Run an Ansible playbook file | `show_version.yaml` |
+| Script - Ansible - Show Version - Inline YAML | Run an Ansible playbook written in the script | Not needed |
+| Script - Ansible - Set SNMP Location | Pass a value to an Ansible playbook | `set_snmp_location.yaml` |
+| Script - Ansible - Reset Interface | Shut down an interface and bring it back up | `reset_interface.yaml` |
+
+- Choose your own devices in the Device Search node before running one.
+- Three of them show their YAML in a Memo node. Save it in `scripts/ansible/` on the
+  sandbox's host, under the name above.
+- **Set SNMP Location** and **Reset Interface** change the device straight away: they
+  have no `dry_run`.
+- **Reset Interface** cuts the connection if you give it the interface the device is
+  reached through. Don't use it on that one.
 
 ## Complete OS upgrades
 

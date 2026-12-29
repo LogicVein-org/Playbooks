@@ -21,22 +21,15 @@ To run Ansible playbooks, finish these steps, then see
 |---|---|
 | Script - List Device Properties | Read the device's properties, and use one in the next node |
 | Script - Output Metadata | Show everything a script receives |
+| Script - Output Metadata - Plain Python | The same without the library: read `in.json`, the file the sandbox passes to each script |
 | Script - Check Flash Capacity | Work out free space from command output, and save it in custom fields |
 | Script - Fix SNMP ACL | Compare the stored configuration with the correct ACL, and fix the device if it differs |
-| Script - Ansible - Show Version | Run an Ansible playbook file |
-| Script - Ansible - Show Version - Inline YAML | Run an Ansible playbook written in the script |
-| Script - Ansible - Set SNMP Location | Pass a value to an Ansible playbook |
-| Script - Ansible - Reset Interface | Shut down an interface and bring it back up |
 
-- They all use `lvi-script-sandbox-utils`, installed in
-  [step 3](#3-install-lvi-script-sandbox-utils). The Ansible ones also need
-  [Ansible](Ansible_Examples/README.md#1-install-ansible).
+- All but the Plain Python one use `lvi-script-sandbox-utils`, installed in
+  [step 3](#3-install-lvi-script-sandbox-utils).
+- The Ansible examples are in [Ansible_Examples](Ansible_Examples/README.md).
 - **Choose your own devices** in the Device Search node before running one.
 - **Fix SNMP ACL** changes the device: put your own ACL in its script first.
-- The Ansible examples that run a file show its text in a Memo node. Save that text in
-  the sandbox's `scripts/ansible/` folder, under the name the script uses.
-- **Reset Interface** cuts the connection if you give it the interface the device is
-  reached through. Don't use it on that one.
 
 ## 1. Install the sandbox
 
