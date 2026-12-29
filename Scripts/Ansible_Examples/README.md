@@ -1,5 +1,8 @@
 # Ansible Examples
 
+This page is for **netLD/ThirdEye**, referred to as **netLD** in the rest of this
+document.
+
 209 ready-made Ansible playbooks for network devices, each with a LogicVein Playbook
 that runs it. They cover reports, compliance checks, configuration changes,
 troubleshooting and OS upgrades.
@@ -13,7 +16,7 @@ troubleshooting and OS upgrades.
 - [All the examples](#all-the-examples)
 
 > **Two kinds of "playbook":** a **LogicVein Playbook** is the workflow you build in
-> ThirdEye. An **Ansible playbook** is a YAML file of tasks. Here, a Script node in the
+> netLD. An **Ansible playbook** is a YAML file of tasks. Here, a Script node in the
 > first runs the second.
 
 ## What's in this folder
@@ -21,7 +24,7 @@ troubleshooting and OS upgrades.
 | Folder | Contents | Where it goes |
 |---|---|---|
 | [`ansible/`](ansible) | The Ansible playbooks (`.yml` or `.yaml`) and their settings, `ansible.cfg` | The sandbox's `scripts/ansible/` folder |
-| [`logicvein/`](logicvein) | The LogicVein Playbooks (`.json`): one for each Ansible playbook, five that run a whole OS upgrade, and one with its YAML in the script | Import into ThirdEye |
+| [`logicvein/`](logicvein) | The LogicVein Playbooks (`.json`): one for each Ansible playbook, five that run a whole OS upgrade, and one with its YAML in the script | Import into netLD |
 
 A pair has the same name: `logicvein/multi_show_version.json` runs
 `ansible/multi_show_version.yml`. Except for the [short
@@ -44,7 +47,7 @@ examples](#short-examples), the start of the name is the platform:
 
 ## Set up
 
-First [install the sandbox, connect it to ThirdEye and install
+First [install the sandbox, connect it to netLD and install
 lvi-script-sandbox-utils](../README.md), including the API key. Then run these from the
 `lvi_script_sandbox` folder on the sandbox's host.
 
@@ -59,15 +62,36 @@ This covers Cisco IOS, NX-OS and Small Business, Arista, MikroTik and F5.
 <details>
 <summary><b>Cisco ASA, Juniper, ArubaOS-Switch, Aruba controllers and Extreme need one more step</b></summary>
 
-The `ansible` package doesn't include the Ansible collections for these. Add the ones
-you need from the host, which needs `git` and Python 3:
+The `ansible` package doesn't include the Ansible collections for these. Install the
+ones you need from the sandbox's host, which needs Python 3:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install ansible-core
 ```
 
-Then, for each kind of device:
+Then use one of these two methods, for the kinds of device you have. With either, you can
+ignore a warning that `packages` isn't in the configured collections paths.
+
+**Method 1: from Ansible Galaxy**
+
+```bash
+# Cisco ASA
+sudo .venv/bin/ansible-galaxy collection install --no-deps -p ./packages cisco.asa
+
+# Juniper Junos (both are needed)
+sudo .venv/bin/ansible-galaxy collection install --no-deps -p ./packages \
+  junipernetworks.junos juniper.device
+
+# ArubaOS-Switch (HP ProCurve)
+sudo .venv/bin/ansible-galaxy collection install --no-deps -p ./packages \
+  arubanetworks.aos_switch
+
+# Aruba wireless controllers, Extreme EXOS and VOSS
+sudo .venv/bin/ansible-galaxy collection install --no-deps -p ./packages community.network
+```
+
+**Method 2: from GitHub**, in case Galaxy is unavailable. The host also needs `git`.
 
 ```bash
 # Cisco ASA
@@ -87,10 +111,6 @@ sudo .venv/bin/ansible-galaxy collection install --no-deps -p ./packages \
 sudo .venv/bin/ansible-galaxy collection install --no-deps -p ./packages \
   git+https://github.com/ansible-collections/community.network.git,5.1.0
 ```
-
-These download from GitHub because Ansible Galaxy, the usual source, has been offline
-since 26 December 2026. A warning that `packages` isn't in the configured collections
-paths can be ignored.
 
 Juniper configuration changes also need NETCONF: run
 `ssh -p 2022 root@localhost pip install ncclient`, and
@@ -131,10 +151,10 @@ connection would get the device's password.
 
 Start with a report, which changes nothing:
 
-1. In ThirdEye, import `logicvein/multi_show_version.json`. It appears as
+1. In netLD, import `logicvein/multi_show_version.json`. It appears as
    **Ansible - Multi-vendor - Report the software version**.
 2. Open its Device Search node and pick a device. It starts empty, so nothing runs on
-   devices you didn't choose. ThirdEye must have backed up or logged in to the device
+   devices you didn't choose. netLD must have backed up or logged in to the device
    before: Ansible uses the same credentials.
 3. Run it. The Script node returns `version`, `model`, `serial_number` and more.
 
@@ -147,7 +167,7 @@ saying what it does, what it needs and what it returns. Set its inputs, if it ha
 Check the result, then set `dry_run` to `false` to apply it.
 
 **Compliance checks** return `compliant` and `violations`, and raise a compliance
-violation in ThirdEye when the device doesn't comply.
+violation in netLD when the device doesn't comply.
 
 > Change the example values (addresses, VLANs, names) to your own, and try each example
 > on a lab device first. They have been tested against recorded device output, not on
@@ -208,13 +228,13 @@ result = lvi.run_ansible("""
 |---|---|
 | Pass values to the Ansible playbook | `lvi.run_ansible("set_location.yml", {"location": lvi.get("location")})` |
 | Preview a change without making it | `lvi.run_ansible("set_location.yml", check=True)` |
-| Reach a device behind a ThirdEye Bridge | `lvi.run_ansible("show_clock.yml", connection="thirdeye")` |
+| Reach a device behind a netLD Bridge | `lvi.run_ansible("show_clock.yml", connection="netld")` |
 | Connect to an old device that needs old SSH algorithms | `lvi.run_ansible("show_clock.yml", legacy_ssh=True)` |
 | Allow more than 90 seconds | `lvi.run_ansible("show_clock.yml", timeout=300)`, with a longer `SCRIPT_TIMEOUT` on the sandbox |
 
 ### Short examples
 
-Four small examples, for Cisco IOS and IOS-XE, show the same things in ThirdEye. They are
+Four small examples, for Cisco IOS and IOS-XE, show the same things in netLD. They are
 simpler than the rest, and good ones to copy from:
 
 | Playbook | Ansible playbook | What it shows |
@@ -224,7 +244,7 @@ simpler than the rest, and good ones to copy from:
 | [set_snmp_location](logicvein/set_snmp_location.json) | [set_snmp_location.yaml](ansible/set_snmp_location.yaml) | Pass a value to an Ansible playbook |
 | [reset_interface](logicvein/reset_interface.json) | [reset_interface.yaml](ansible/reset_interface.yaml) | Shut down an interface and bring it back up |
 
-- In ThirdEye their names start with **Script - Ansible**.
+- In netLD their names start with **Script - Ansible**.
 - Choose your own devices in the Device Search node before running one.
 - **Set SNMP Location** and **Reset Interface** change the device straight away: they
   have no `dry_run`.
@@ -268,9 +288,9 @@ Before you run one:
 | `Ansible isn't installed in the sandbox` | [Install Ansible](#1-install-ansible) |
 | `The Ansible collection ... isn't installed` | Add the collection for that device, under [Install Ansible](#1-install-ansible) |
 | `Playbook ... wasn't found` | Copy the file to `scripts/ansible/` on the sandbox's host |
-| `LogicVein has no successful login to ...` | Back up the device in ThirdEye once, so it has working credentials |
+| `LogicVein has no successful login to ...` | Back up the device in netLD once, so it has working credentials |
 | A host key error | [Add the device's host key](#3-add-your-devices-host-keys) |
-| `Timeout connecting to ...` | The sandbox can't reach the device. If it is behind a ThirdEye Bridge, use `connection="thirdeye"` |
+| `Timeout connecting to ...` | The sandbox can't reach the device. If it is behind a netLD Bridge, use `connection="netld"` |
 | `kex error : no match for method ...` | The device is old: use `legacy_ssh=True` |
 | `No Ansible network_os is known for ...` | Name it yourself: `network_os="vyos.vyos.vyos"` |
 
