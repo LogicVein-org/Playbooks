@@ -10,10 +10,13 @@ can also run Ansible.
 The scripts run in the **Script Sandbox**, a Docker container on a host of your
 own. This page shows how to:
 
-1. [Install the sandbox](#1-install-the-sandbox)
-2. [Connect it to netLD](#2-connect-it-to-netld)
-3. [Install lvi-script-sandbox-utils](#3-install-lvi-script-sandbox-utils)
-4. [Write a script](#4-write-a-script)
+- [Script Playbooks](#script-playbooks)
+  - [Examples in this folder](#examples-in-this-folder)
+  - [1. Install the sandbox](#1-install-the-sandbox)
+  - [2. Connect it to netLD](#2-connect-it-to-netld)
+  - [3. Install lvi-script-sandbox-utils](#3-install-lvi-script-sandbox-utils)
+  - [4. Write a script](#4-write-a-script)
+  - [If something goes wrong](#if-something-goes-wrong)
 
 To run Ansible playbooks, finish these steps, then see
 [Ansible_Examples](Ansible_Examples/README.md).
@@ -125,8 +128,7 @@ docker compose up -d
 
 4. **If netLD's certificate is self-signed** or from a private CA, save it in PEM
    format as `scripts/netld-ca.pem`. Use exactly that name: the library looks for it.
-   (`thirdeye-ca.pem` works too, and is the only name that versions before 0.18.0 of
-   the library look for. If both are there, `netld-ca.pem` is used.)
+   (`thirdeye-ca.pem` works too). If both are there, `netld-ca.pem` is used.)
 
    In a lab, you can skip the certificate check instead. Call this in the script
    before anything that uses the netLD API, such as `lvi.get_credentials()` or
