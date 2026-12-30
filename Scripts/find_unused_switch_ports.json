@@ -1,1 +1,716 @@
-{"versionId": -2, "visualScriptId": "7b333cf1-29b9-5e79-baf9-5e9f2e903811", "managedNetworks": ["Default"], "name": "Script - Find Unused Switch Ports", "author": "lvi-script-sandbox-utils", "description": "Report the switch ports nothing has used for a while, and shut them down if asked", "nodes": [{"nodeId": "0106515e-d93e-5990-98ac-fd775c60c93f", "versionId": 900, "type": "device_search", "alias": "Pick Devices", "nodeConfig": {"resolution": {"ipData": "", "ipScheme": "ipAddress", "networks": ["Default"]}, "replacements": {"mode": "perjob", "values": {"all": {"unused_days": {"value": "90"}, "keep_descriptions": {"value": "uplink|trunk|spare|reserved|^To "}, "dry_run": {"value": "true"}}}, "replacements": [{"key": "7eb57b90-3d38-5248-8eb1-cf90bc5b5160", "name": "unused_days", "type": "string", "values": "", "children": [], "entryType": "replacement", "originalText": "90", "isOriginalDefault": true}, {"key": "f0156e05-a88d-50bd-bf9d-0d158328005e", "name": "keep_descriptions", "type": "string", "values": "", "children": [], "entryType": "replacement", "originalText": "uplink|trunk|spare|reserved|^To ", "isOriginalDefault": true}, {"key": "a87ebd52-75a4-5eeb-8423-3ad35c2326a6", "name": "dry_run", "type": "string", "values": "", "children": [], "entryType": "replacement", "originalText": "true", "isOriginalDefault": true}]}}, "nodeProperties": {"x": 250, "y": 200, "data": {"name": "device_search", "config": {"resolution": {"type": "device_resolution"}, "replacements": {"type": "DeviceReplacementMap"}}, "inputs": [], "outputs": [{"name": "device", "tags": [], "type": "Model", "typeInference": "None", "typeInferenceMatchName": ""}], "category": "Input", "isStartNode": true, "scriptExtension": {"state": null}, "importConfigFixer": {}, "requiredPermissions": ["org.ziptie.playbook.cudPermission"], "requiredEntitlements": ["Playbooks"]}}}, {"nodeId": "e700282a-ff04-5e39-82e5-085c3c5b0394", "versionId": 900, "type": "memo", "alias": "About", "nodeConfig": {"content": "<span style=\"font-size:10px\">Find unused switch ports (Cisco IOS)<br>Lists the ports that are down and have had no traffic for unused_days, and emails them. With dry_run set to false, it also shuts them down.<br>Fails if the switch restarted more recently than that, since nobody can tell then.<br>Inputs:<br>• unused_days: 90<br>• keep_descriptions: ports whose description matches this are left alone<br>• dry_run: true by default. Changes nothing.<br>Returns:<br>• unused_ports, unused_count<br>• kept_ports<br>• commands<br>Before running it: set your address in Send Results.</span>", "plainText": "Find unused switch ports (Cisco IOS)\nLists the ports that are down and have had no traffic for unused_days, and emails them. With dry_run set to false, it also shuts them down.\nFails if the switch restarted more recently than that, since nobody can tell then.\nInputs:\n• unused_days: 90\n• keep_descriptions: ports whose description matches this are left alone\n• dry_run: true by default. Changes nothing.\nReturns:\n• unused_ports, unused_count\n• kept_ports\n• commands\nBefore running it: set your address in Send Results."}, "nodeProperties": {"x": 250, "y": 380, "data": {"name": "memo", "config": {"content": {"type": "String"}}, "inputs": [], "outputs": [{"name": "content", "tags": ["AlwaysFullOutput"], "type": "Model", "typeInference": "None", "typeInferenceMatchName": ""}], "category": "Input", "isStartNode": false, "scriptExtension": {"state": null}, "importConfigFixer": {}, "requiredPermissions": ["org.ziptie.playbook.cudPermission"], "requiredEntitlements": ["Playbooks"]}}}, {"nodeId": "3b336b5e-6de2-52b1-92e8-c9b6e81a961b", "versionId": 900, "type": "run_code", "alias": "Show Interfaces", "nodeConfig": {"block": {"type": "COMMAND", "prompt": "", "matchBy": "Regex", "commands": "show version\nshow interfaces", "responseTimeout": 120}, "dontExit": false, "replacements": []}, "nodeProperties": {"x": 550, "y": 200, "data": {"name": "run_code", "config": {"block": {"type": "CommandBlock"}, "dontExit": {"type": "Boolean"}, "replacements": {"type": "List"}}, "inputs": [{"name": "device", "type": "Model", "autowire": "None", "autowireOn": "NoConnection", "inputUsage": "User", "isOptional": false, "typeInference": "None"}], "outputs": [{"name": "output", "tags": [], "type": "Model", "typeInference": "None", "typeInferenceMatchName": ""}, {"name": "error", "tags": ["Error"], "type": "Model", "typeInference": "None", "typeInferenceMatchName": ""}], "isStartNode": false, "requiredPermissions": ["org.ziptie.playbook.cudPermission"], "requiredEntitlements": ["Playbooks"], "scriptExtension": {"state": null}, "importConfigFixer": {}}}}, {"nodeId": "ec8112d6-70ee-5413-9306-874a3cfb6b95", "versionId": 900, "type": "script_exec", "alias": "Find Unused Ports", "nodeConfig": {"script": "import re\n\nimport lvi_script_sandbox_utils as lvi\n\ndry_run = lvi.get(\"dry_run\", default=\"true\").strip().lower() != \"false\"\nunused_days = int(lvi.get(\"unused_days\", default=\"90\"))\nkeep = lvi.get(\"keep_descriptions\", default=\"uplink|trunk|spare|reserved|^To \")\n\nDAY = 86400\nUNITS = {\"y\": 365 * DAY, \"w\": 7 * DAY, \"d\": DAY, \"h\": 3600}\n\n\ndef age(text):\n    \"\"\"Seconds in \"never\" (None), \"00:01:30\", \"2d03h\", \"5w1d\" or \"1y10w\".\"\"\"\n    if text == \"never\":\n        return None\n    if \":\" in text:\n        hours, minutes, seconds = (int(part) for part in text.split(\":\"))\n        return hours * 3600 + minutes * 60 + seconds\n    return sum(int(number) * UNITS[unit] for number, unit in re.findall(r\"(\\d+)([ywdh])\", text))\n\n\n# After a restart every port says \"never\", so the switch must have been up long enough.\n# \"show version\" has \"uptime is 1 year, 2 weeks, 3 days\", and a line for each other switch in a stack.\nuptimes = [\n    sum(int(number) * UNITS[unit] for number, unit in re.findall(r\"(\\d+) (y|w|d|h)\", text))\n    for text in re.findall(r\"(?im)\\buptime\\s*(?:is|:)\\s*(\\d.*)$\", lvi.get_result())\n]\nif not uptimes:\n    lvi.fail(\"Found no uptime in the output of the previous node\")\nif min(uptimes) < unused_days * DAY:\n    lvi.fail(f\"Can't tell which ports are unused: the switch has only been up for {min(uptimes) // DAY} days\")\n\n# Split \"show interfaces\" into one block per interface.\nblocks = re.split(r\"(?m)^(?=\\S+ is (?:administratively down|down|up), line protocol is )\", lvi.get_result())\nports, kept = [], []\nchecked = 0\nfor block in blocks:\n    match = re.match(r\"(\\S*Ethernet\\d\\S*|\\S*GigE\\d\\S*) is (administratively down|down|up),\", block)\n    if not match:\n        continue\n    checked += 1\n    name, status = match.groups()\n    last = re.search(r\"Last input ([^,\\s]+), output ([^,\\s]+),\", block)\n    if status != \"down\" or not last or \"Internet address is\" in block or \".\" in name:\n        continue  # in use, already shut down, a routed port or a subinterface\n    ages = [seconds for seconds in map(age, last.groups()) if seconds is not None]\n    if ages and min(ages) < unused_days * DAY:\n        continue\n    description = re.search(r\"(?m)^\\s+Description: (.*?)\\s*$\", block)\n    if description and re.search(keep, description[1], re.IGNORECASE):\n        kept.append(f\"{name} ({description[1]})\")\n        continue\n    ports.append((name, f\"{min(ages) // DAY} days ago\" if ages else \"never\"))\n\nif not checked:\n    lvi.fail(\"Found no Ethernet ports in the output of the previous node\")\n\ncommands = []\nif ports:\n    for name, _ in ports:\n        commands += [f\"interface {name}\", \" shutdown\"]\n    commands = [\"configure terminal\", *commands, \"end\", \"write memory\"]\n\nlvi.set(\n    dry_run=dry_run,\n    send=bool(commands) and not dry_run,  # the next node checks this\n    ports_checked=checked,\n    unused_count=len(ports),\n    unused_ports=\"\\n\".join(f\"{name}: last used {when}\" for name, when in ports) or \"none\",\n    kept_ports=\"\\n\".join(kept) or \"none\",\n    commands=\"\\n\".join(commands),\n)", "version": 1}, "nodeProperties": {"x": 850, "y": 200, "data": {"name": "script_exec", "config": {"script": {"type": "String"}, "scriptFile": {"type": "String"}}, "inputs": [{"name": "prev", "type": "Any", "autowire": "None", "autowireOn": "NoConnection", "inputUsage": "User", "isOptional": false, "typeInference": "None"}], "outputs": [{"name": "output", "tags": [], "type": "Model", "typeInference": "None", "typeInferenceMatchName": ""}, {"name": "eachOutput", "tags": [], "type": "Model", "typeInference": "None", "typeInferenceMatchName": ""}, {"name": "error", "tags": ["Error"], "type": "Model", "typeInference": "None", "typeInferenceMatchName": ""}], "category": "Control", "isStartNode": false, "requiredPermissions": ["org.ziptie.playbook.cudPermission", "org.ziptie.playbook.scriptNode.cudPermission"], "scriptExtension": {"state": null}, "importConfigFixer": {}, "requiredEntitlements": ["Playbooks"]}}}, {"nodeId": "44d7bfa2-8673-5de9-be54-d2c02ad00da2", "versionId": 900, "type": "regex_match", "alias": "Send Changes?", "nodeConfig": {"regex": "(?i)^true$", "template": "{send}", "partialMatch": true}, "nodeProperties": {"x": 1150, "y": 200, "data": {"name": "regex_match", "config": {"regex": {"type": "String"}, "template": {"type": "String"}, "partialMatch": {"type": "Boolean"}}, "inputs": [{"name": "textToValidate", "type": "Any", "autowire": "None", "autowireOn": "NoConnection", "inputUsage": "User", "isOptional": false, "typeInference": "MatchOutputPreviousNode"}], "outputs": [{"name": "nonMatches", "tags": [], "type": "Any", "typeInference": "MatchInputType", "typeInferenceMatchName": "textToValidate"}, {"name": "matches", "tags": [], "type": "Any", "typeInference": "MatchInputType", "typeInferenceMatchName": "textToValidate"}, {"name": "eachMatch", "tags": [], "type": "Any", "typeInference": "MatchInputType", "typeInferenceMatchName": "textToValidate"}], "isStartNode": false, "scriptExtension": {"state": null}, "importConfigFixer": {}, "requiredPermissions": ["org.ziptie.playbook.cudPermission"], "requiredEntitlements": ["Playbooks"]}}}, {"nodeId": "c72b55c7-d485-52c0-9eba-bbc768af3656", "versionId": 900, "type": "run_code", "alias": "Send Commands", "nodeConfig": {"block": {"type": "COMMAND", "prompt": "", "matchBy": "Regex", "commands": "{commands}", "responseTimeout": 60}, "dontExit": false, "replacements": []}, "nodeProperties": {"x": 1450, "y": 200, "data": {"name": "run_code", "config": {"block": {"type": "CommandBlock"}, "dontExit": {"type": "Boolean"}, "replacements": {"type": "List"}}, "inputs": [{"name": "device", "type": "Model", "autowire": "None", "autowireOn": "NoConnection", "inputUsage": "User", "isOptional": false, "typeInference": "None"}], "outputs": [{"name": "output", "tags": [], "type": "Model", "typeInference": "None", "typeInferenceMatchName": ""}, {"name": "error", "tags": ["Error"], "type": "Model", "typeInference": "None", "typeInferenceMatchName": ""}], "isStartNode": false, "requiredPermissions": ["org.ziptie.playbook.cudPermission"], "requiredEntitlements": ["Playbooks"], "scriptExtension": {"state": null}, "importConfigFixer": {}}}}, {"nodeId": "0171033b-45ff-5b9b-828b-7b4122b291e3", "versionId": 900, "type": "backup_device", "alias": "Get Latest Config", "nodeConfig": {}, "nodeProperties": {"x": 1750, "y": 200, "data": {"name": "backup_device", "config": {}, "inputs": [{"name": "device", "type": "VSModelDeviceHolder", "autowire": "None", "autowireOn": "NoConnection", "inputUsage": "User", "isOptional": false, "typeInference": "None"}], "outputs": [{"name": "changed", "tags": [], "type": "device", "typeInference": "None", "typeInferenceMatchName": ""}, {"name": "unchanged", "tags": [], "type": "device", "typeInference": "None", "typeInferenceMatchName": ""}, {"name": "failures", "tags": ["Error"], "type": "device", "typeInference": "None", "typeInferenceMatchName": ""}, {"name": "skipped", "tags": ["Error"], "type": "device", "typeInference": "None", "typeInferenceMatchName": ""}], "isStartNode": false, "scriptExtension": {"state": null}, "importConfigFixer": {}, "requiredPermissions": ["org.ziptie.playbook.cudPermission"], "requiredEntitlements": ["Playbooks"]}}}, {"nodeId": "32b30303-757d-5c99-8826-ec0b42e22697", "versionId": 900, "type": "regex_match", "alias": "Any Unused?", "nodeConfig": {"regex": "^[1-9]", "template": "{unused_count}", "partialMatch": true}, "nodeProperties": {"x": 1150, "y": 400, "data": {"name": "regex_match", "config": {"regex": {"type": "String"}, "template": {"type": "String"}, "partialMatch": {"type": "Boolean"}}, "inputs": [{"name": "textToValidate", "type": "Any", "autowire": "None", "autowireOn": "NoConnection", "inputUsage": "User", "isOptional": false, "typeInference": "MatchOutputPreviousNode"}], "outputs": [{"name": "nonMatches", "tags": [], "type": "Any", "typeInference": "MatchInputType", "typeInferenceMatchName": "textToValidate"}, {"name": "matches", "tags": [], "type": "Any", "typeInference": "MatchInputType", "typeInferenceMatchName": "textToValidate"}, {"name": "eachMatch", "tags": [], "type": "Any", "typeInference": "MatchInputType", "typeInferenceMatchName": "textToValidate"}], "isStartNode": false, "scriptExtension": {"state": null}, "importConfigFixer": {}, "requiredPermissions": ["org.ziptie.playbook.cudPermission"], "requiredEntitlements": ["Playbooks"]}}}, {"nodeId": "d26eac33-cad8-55c2-bab8-76010bdbe618", "versionId": 900, "type": "email", "alias": "Send Results", "nodeConfig": {"cc": "", "to": "someone@yourcompany.com", "messageIncludes": "AllContent", "messageVerbosity": "AllContent"}, "nodeProperties": {"x": 1450, "y": 400, "data": {"name": "email", "config": {"cc": {"type": "String"}, "to": {"type": "String"}, "messageIncludes": {"type": "MessageIncludes"}, "messageVerbosity": {"type": "MessageVerbosity"}}, "inputs": [{"name": "content", "type": "Any", "autowire": "AllNodesAnyType", "autowireOn": "NoConnection", "inputUsage": "User", "isOptional": true, "typeInference": "None"}], "outputs": [], "isStartNode": false, "requiredPermissions": ["org.ziptie.playbook.cudPermission"], "requiredEntitlements": ["Playbooks"], "scriptExtension": {"state": null}, "importConfigFixer": {}}}}], "edges": [{"edgeId": "09d771f4-4480-583e-b49c-d67d70d0cfe7", "versionId": 900, "fromNode": "0106515e-d93e-5990-98ac-fd775c60c93f", "fromHandle": "device", "toNode": "3b336b5e-6de2-52b1-92e8-c9b6e81a961b", "toHandle": "device"}, {"edgeId": "1e019320-07b7-5227-bfe7-034b44153ef0", "versionId": 900, "fromNode": "3b336b5e-6de2-52b1-92e8-c9b6e81a961b", "fromHandle": "output", "toNode": "ec8112d6-70ee-5413-9306-874a3cfb6b95", "toHandle": "prev"}, {"edgeId": "619e8c9d-d7e8-55e0-bbf5-dcc25eae5dff", "versionId": 900, "fromNode": "ec8112d6-70ee-5413-9306-874a3cfb6b95", "fromHandle": "output", "toNode": "44d7bfa2-8673-5de9-be54-d2c02ad00da2", "toHandle": "textToValidate"}, {"edgeId": "b5167f0c-b4a3-5eac-b986-0c672e5f53ec", "versionId": 900, "fromNode": "44d7bfa2-8673-5de9-be54-d2c02ad00da2", "fromHandle": "matches", "toNode": "c72b55c7-d485-52c0-9eba-bbc768af3656", "toHandle": "device"}, {"edgeId": "06878c89-0987-5310-a308-ac0fb4211024", "versionId": 900, "fromNode": "c72b55c7-d485-52c0-9eba-bbc768af3656", "fromHandle": "output", "toNode": "0171033b-45ff-5b9b-828b-7b4122b291e3", "toHandle": "device"}, {"edgeId": "273409f0-a439-5f3c-a869-b1f7955cce9b", "versionId": 900, "fromNode": "ec8112d6-70ee-5413-9306-874a3cfb6b95", "fromHandle": "output", "toNode": "32b30303-757d-5c99-8826-ec0b42e22697", "toHandle": "textToValidate"}, {"edgeId": "90cfc6c6-043a-5549-8d98-98566931e1eb", "versionId": 900, "fromNode": "32b30303-757d-5c99-8826-ec0b42e22697", "fromHandle": "matches", "toNode": "d26eac33-cad8-55c2-bab8-76010bdbe618", "toHandle": "content"}], "canUserEdit": true}
+{
+    "versionId": -2,
+    "visualScriptId": "7b333cf1-29b9-5e79-baf9-5e9f2e903811",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Script - Find Unused Switch Ports",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report the switch ports nothing has used for a while, and shut them down if asked",
+    "nodes": [
+        {
+            "nodeId": "0106515e-d93e-5990-98ac-fd775c60c93f",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "unused_days": {
+                                "value": "90"
+                            },
+                            "keep_descriptions": {
+                                "value": "uplink|trunk|spare|reserved|^To "
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "7eb57b90-3d38-5248-8eb1-cf90bc5b5160",
+                            "name": "unused_days",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "90",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "f0156e05-a88d-50bd-bf9d-0d158328005e",
+                            "name": "keep_descriptions",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "uplink|trunk|spare|reserved|^To ",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "a87ebd52-75a4-5eeb-8423-3ad35c2326a6",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "e700282a-ff04-5e39-82e5-085c3c5b0394",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Find unused switch ports (Cisco IOS)<br>Lists the ports that are down and have had no traffic for unused_days, and emails them. With dry_run set to false, it also shuts them down.<br>Fails if the switch restarted more recently than that, since nobody can tell then.<br>Inputs:<br>• unused_days: 90<br>• keep_descriptions: ports whose description matches this are left alone<br>• dry_run: true by default. Changes nothing.<br>Returns:<br>• unused_ports, unused_count<br>• kept_ports<br>• commands<br>Before running it: set your address in Send Results.</span>",
+                "plainText": "Find unused switch ports (Cisco IOS)\nLists the ports that are down and have had no traffic for unused_days, and emails them. With dry_run set to false, it also shuts them down.\nFails if the switch restarted more recently than that, since nobody can tell then.\nInputs:\n• unused_days: 90\n• keep_descriptions: ports whose description matches this are left alone\n• dry_run: true by default. Changes nothing.\nReturns:\n• unused_ports, unused_count\n• kept_ports\n• commands\nBefore running it: set your address in Send Results."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 380,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "3b336b5e-6de2-52b1-92e8-c9b6e81a961b",
+            "versionId": 900,
+            "type": "run_code",
+            "alias": "Show Interfaces",
+            "nodeConfig": {
+                "block": {
+                    "type": "COMMAND",
+                    "prompt": "",
+                    "matchBy": "Regex",
+                    "commands": "show version\nshow interfaces",
+                    "responseTimeout": 120
+                },
+                "dontExit": false,
+                "replacements": []
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "run_code",
+                    "config": {
+                        "block": {
+                            "type": "CommandBlock"
+                        },
+                        "dontExit": {
+                            "type": "Boolean"
+                        },
+                        "replacements": {
+                            "type": "List"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {}
+                }
+            }
+        },
+        {
+            "nodeId": "ec8112d6-70ee-5413-9306-874a3cfb6b95",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Find Unused Ports",
+            "nodeConfig": {
+                "script": "import re\n\nimport lvi_script_sandbox_utils as lvi\n\ndry_run = lvi.get(\"dry_run\", default=\"true\").strip().lower() != \"false\"\nunused_days = int(lvi.get(\"unused_days\", default=\"90\"))\nkeep = lvi.get(\"keep_descriptions\", default=\"uplink|trunk|spare|reserved|^To \")\n\nDAY = 86400\nUNITS = {\"y\": 365 * DAY, \"w\": 7 * DAY, \"d\": DAY, \"h\": 3600}\n\n\ndef age(text):\n    \"\"\"Seconds in \"never\" (None), \"00:01:30\", \"2d03h\", \"5w1d\" or \"1y10w\".\"\"\"\n    if text == \"never\":\n        return None\n    if \":\" in text:\n        hours, minutes, seconds = (int(part) for part in text.split(\":\"))\n        return hours * 3600 + minutes * 60 + seconds\n    return sum(int(number) * UNITS[unit] for number, unit in re.findall(r\"(\\d+)([ywdh])\", text))\n\n\n# After a restart every port says \"never\", so the switch must have been up long enough.\n# \"show version\" has \"uptime is 1 year, 2 weeks, 3 days\", and a line for each other switch in a stack.\nuptimes = [\n    sum(int(number) * UNITS[unit] for number, unit in re.findall(r\"(\\d+) (y|w|d|h)\", text))\n    for text in re.findall(r\"(?im)\\buptime\\s*(?:is|:)\\s*(\\d.*)$\", lvi.get_result())\n]\nif not uptimes:\n    lvi.fail(\"Found no uptime in the output of the previous node\")\nif min(uptimes) < unused_days * DAY:\n    lvi.fail(f\"Can't tell which ports are unused: the switch has only been up for {min(uptimes) // DAY} days\")\n\n# Split \"show interfaces\" into one block per interface.\nblocks = re.split(r\"(?m)^(?=\\S+ is (?:administratively down|down|up), line protocol is )\", lvi.get_result())\nports, kept = [], []\nchecked = 0\nfor block in blocks:\n    match = re.match(r\"(\\S*Ethernet\\d\\S*|\\S*GigE\\d\\S*) is (administratively down|down|up),\", block)\n    if not match:\n        continue\n    checked += 1\n    name, status = match.groups()\n    last = re.search(r\"Last input ([^,\\s]+), output ([^,\\s]+),\", block)\n    if status != \"down\" or not last or \"Internet address is\" in block or \".\" in name:\n        continue  # in use, already shut down, a routed port or a subinterface\n    ages = [seconds for seconds in map(age, last.groups()) if seconds is not None]\n    if ages and min(ages) < unused_days * DAY:\n        continue\n    description = re.search(r\"(?m)^\\s+Description: (.*?)\\s*$\", block)\n    if description and re.search(keep, description[1], re.IGNORECASE):\n        kept.append(f\"{name} ({description[1]})\")\n        continue\n    ports.append((name, f\"{min(ages) // DAY} days ago\" if ages else \"never\"))\n\nif not checked:\n    lvi.fail(\"Found no Ethernet ports in the output of the previous node\")\n\ncommands = []\nif ports:\n    for name, _ in ports:\n        commands += [f\"interface {name}\", \" shutdown\"]\n    commands = [\"configure terminal\", *commands, \"end\", \"write memory\"]\n\nlvi.set(\n    dry_run=dry_run,\n    send=bool(commands) and not dry_run,  # the next node checks this\n    ports_checked=checked,\n    unused_count=len(ports),\n    unused_ports=\"\\n\".join(f\"{name}: last used {when}\" for name, when in ports) or \"none\",\n    kept_ports=\"\\n\".join(kept) or \"none\",\n    commands=\"\\n\".join(commands),\n)",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "44d7bfa2-8673-5de9-be54-d2c02ad00da2",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Send Changes?",
+            "nodeConfig": {
+                "regex": "(?i)^true$",
+                "template": "{send}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "c72b55c7-d485-52c0-9eba-bbc768af3656",
+            "versionId": 900,
+            "type": "run_code",
+            "alias": "Send Commands",
+            "nodeConfig": {
+                "block": {
+                    "type": "COMMAND",
+                    "prompt": "",
+                    "matchBy": "Regex",
+                    "commands": "{commands}",
+                    "responseTimeout": 60
+                },
+                "dontExit": false,
+                "replacements": []
+            },
+            "nodeProperties": {
+                "x": 1450,
+                "y": 200,
+                "data": {
+                    "name": "run_code",
+                    "config": {
+                        "block": {
+                            "type": "CommandBlock"
+                        },
+                        "dontExit": {
+                            "type": "Boolean"
+                        },
+                        "replacements": {
+                            "type": "List"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {}
+                }
+            }
+        },
+        {
+            "nodeId": "0171033b-45ff-5b9b-828b-7b4122b291e3",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 1750,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "32b30303-757d-5c99-8826-ec0b42e22697",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Any Unused?",
+            "nodeConfig": {
+                "regex": "^[1-9]",
+                "template": "{unused_count}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 400,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d26eac33-cad8-55c2-bab8-76010bdbe618",
+            "versionId": 900,
+            "type": "email",
+            "alias": "Send Results",
+            "nodeConfig": {
+                "cc": "",
+                "to": "someone@yourcompany.com",
+                "messageIncludes": "AllContent",
+                "messageVerbosity": "AllContent"
+            },
+            "nodeProperties": {
+                "x": 1450,
+                "y": 400,
+                "data": {
+                    "name": "email",
+                    "config": {
+                        "cc": {
+                            "type": "String"
+                        },
+                        "to": {
+                            "type": "String"
+                        },
+                        "messageIncludes": {
+                            "type": "MessageIncludes"
+                        },
+                        "messageVerbosity": {
+                            "type": "MessageVerbosity"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "content",
+                            "type": "Any",
+                            "autowire": "AllNodesAnyType",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {}
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "09d771f4-4480-583e-b49c-d67d70d0cfe7",
+            "versionId": 900,
+            "fromNode": "0106515e-d93e-5990-98ac-fd775c60c93f",
+            "fromHandle": "device",
+            "toNode": "3b336b5e-6de2-52b1-92e8-c9b6e81a961b",
+            "toHandle": "device"
+        },
+        {
+            "edgeId": "1e019320-07b7-5227-bfe7-034b44153ef0",
+            "versionId": 900,
+            "fromNode": "3b336b5e-6de2-52b1-92e8-c9b6e81a961b",
+            "fromHandle": "output",
+            "toNode": "ec8112d6-70ee-5413-9306-874a3cfb6b95",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "619e8c9d-d7e8-55e0-bbf5-dcc25eae5dff",
+            "versionId": 900,
+            "fromNode": "ec8112d6-70ee-5413-9306-874a3cfb6b95",
+            "fromHandle": "output",
+            "toNode": "44d7bfa2-8673-5de9-be54-d2c02ad00da2",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "b5167f0c-b4a3-5eac-b986-0c672e5f53ec",
+            "versionId": 900,
+            "fromNode": "44d7bfa2-8673-5de9-be54-d2c02ad00da2",
+            "fromHandle": "matches",
+            "toNode": "c72b55c7-d485-52c0-9eba-bbc768af3656",
+            "toHandle": "device"
+        },
+        {
+            "edgeId": "06878c89-0987-5310-a308-ac0fb4211024",
+            "versionId": 900,
+            "fromNode": "c72b55c7-d485-52c0-9eba-bbc768af3656",
+            "fromHandle": "output",
+            "toNode": "0171033b-45ff-5b9b-828b-7b4122b291e3",
+            "toHandle": "device"
+        },
+        {
+            "edgeId": "273409f0-a439-5f3c-a869-b1f7955cce9b",
+            "versionId": 900,
+            "fromNode": "ec8112d6-70ee-5413-9306-874a3cfb6b95",
+            "fromHandle": "output",
+            "toNode": "32b30303-757d-5c99-8826-ec0b42e22697",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "90cfc6c6-043a-5549-8d98-98566931e1eb",
+            "versionId": 900,
+            "fromNode": "32b30303-757d-5c99-8826-ec0b42e22697",
+            "fromHandle": "matches",
+            "toNode": "d26eac33-cad8-55c2-bab8-76010bdbe618",
+            "toHandle": "content"
+        }
+    ],
+    "canUserEdit": true
+}
