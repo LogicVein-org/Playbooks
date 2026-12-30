@@ -124,7 +124,20 @@ docker compose up -d
    ```
 
 4. **If netLD's certificate is self-signed** or from a private CA, save it in PEM
-   format as `scripts/thirdeye-ca.pem`. Use exactly that name: the library looks for it.
+   format as `scripts/netld-ca.pem`. Use exactly that name: the library looks for it.
+   (`thirdeye-ca.pem` works too, and is the only name that versions before 0.18.0 of
+   the library look for. If both are there, `netld-ca.pem` is used.)
+
+   In a lab, you can skip the certificate check instead. Call this in the script
+   before anything that uses the netLD API, such as `lvi.get_credentials()` or
+   `lvi.run_ansible()`:
+
+   ```python
+   lvi.api_verify_tls(False)
+   ```
+
+   Without the check, anyone who can intercept the connection to netLD gets the API
+   key and any device credentials the script reads, so don't use this in production.
 
 > **Security:** with the API key, any script in the sandbox can read your devices'
 > credentials. Limit who can add scripts and Playbooks, give the key's user only the
@@ -210,7 +223,7 @@ Three rules:
 | `No module named 'lvi_script_sandbox_utils'` | Install the library ([step 3](#3-install-lvi-script-sandbox-utils)) |
 | The node fails with no message | The script wrote to stderr: replace `print()` with `lvi.log()`, and check the library is installed |
 | `API_HOST and API_KEY aren't set` | Give the sandbox an API key ([step 2](#2-connect-it-to-netld)) |
-| `CERTIFICATE_VERIFY_FAILED` | Save netLD's certificate as `scripts/thirdeye-ca.pem` |
+| `CERTIFICATE_VERIFY_FAILED` | Save netLD's certificate as `scripts/netld-ca.pem`, or, in a lab, call `lvi.api_verify_tls(False)` first ([step 2](#2-connect-it-to-netld)) |
 | A long script stops with no result | Scripts are stopped after 120 seconds. Set `SCRIPT_TIMEOUT` (for example `30m`) under `environment:` in `docker-compose.yaml`, then run `docker compose up -d` |
 
 These examples are provided as is and aren't covered by technical support. See the
