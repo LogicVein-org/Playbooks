@@ -128,7 +128,7 @@ docker compose up -d
 
 4. **If netLD's certificate is self-signed** or from a private CA, save it in PEM
    format as `scripts/netld-ca.pem`. Use exactly that name: the library looks for it.
-   (`thirdeye-ca.pem` works too). If both are there, `netld-ca.pem` is used.)
+   (`thirdeye-ca.pem` works too. If both are there, `netld-ca.pem` is used.)
 
    In a lab, you can skip the certificate check instead. Call this in the script
    before anything that uses the netLD API, such as `lvi.get_credentials()` or
