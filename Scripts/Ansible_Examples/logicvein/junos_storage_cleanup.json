@@ -1,0 +1,296 @@
+{
+    "versionId": -2,
+    "visualScriptId": "28fd0757-8c1e-51d3-a4d9-60d255fc6c81",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Junos - Clean up storage",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Free up storage (Juniper Junos)",
+    "nodes": [
+        {
+            "nodeId": "e48bd52a-497a-58e2-8769-426bdbfb08e6",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "d1927f0b-5c87-5f7f-918d-df222156fd76",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "10eee49c-0aa0-5950-b18f-f25d1c175e31",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"junos_storage_cleanup.yml\",\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "ef5def1a-d672-5bd6-9a8c-784134b8cd27",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Free up storage (Juniper Junos)<br>Runs `request system storage cleanup`, which deletes rotated logs, crash files and temporary files, to make room for an upgrade package. With dry_run (check mode) it only lists what would be deleted.<br>Ansible playbook:<br>• junos_storage_cleanup.yml<br>Inputs:<br>• dry_run (true by default)<br>Returns:<br>• var_used_percent_before<br>• var_used_percent_after<br>• output</span>",
+                "plainText": "Free up storage (Juniper Junos)\nRuns `request system storage cleanup`, which deletes rotated logs, crash files and temporary files, to make room for an upgrade package. With dry_run (check mode) it only lists what would be deleted.\nAnsible playbook:\n• junos_storage_cleanup.yml\nInputs:\n• dry_run (true by default)\nReturns:\n• var_used_percent_before\n• var_used_percent_after\n• output"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "70b5a7e2-688a-5592-883b-6b579debf4df",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "0a195372-ced1-5550-ac62-ee0766417ff8",
+            "versionId": 900,
+            "fromNode": "e48bd52a-497a-58e2-8769-426bdbfb08e6",
+            "fromHandle": "device",
+            "toNode": "10eee49c-0aa0-5950-b18f-f25d1c175e31",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "b1416864-919b-51bb-bea4-96603d2fafea",
+            "versionId": 900,
+            "fromNode": "10eee49c-0aa0-5950-b18f-f25d1c175e31",
+            "fromHandle": "output",
+            "toNode": "70b5a7e2-688a-5592-883b-6b579debf4df",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

@@ -1,0 +1,200 @@
+{
+    "versionId": -2,
+    "visualScriptId": "21ce7559-1c68-5d98-80f9-b19f73d56af6",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - VOSS - Report the system",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report the system (Extreme Networks VOSS / Fabric Engine)",
+    "nodes": [
+        {
+            "nodeId": "111b12de-769b-5df8-86d8-0e3de84ff8fe",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {},
+                    "replacements": []
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "776c188a-fea6-5a8d-a150-3a96f829b9a8",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"voss_system_report.yml\",\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "473f87d5-6bd4-5be4-9583-329a510c209f",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Report the system (Extreme Networks VOSS / Fabric Engine)<br>Reads the name, location, model, serial number, running version, uptime, and the primary and backup software releases from show sys-info and show software.<br>Ansible playbook:<br>• voss_system_report.yml<br>Returns:<br>• hostname<br>• location<br>• model<br>• serial<br>• version<br>• uptime<br>• primary_release<br>• backup_release</span>",
+                "plainText": "Report the system (Extreme Networks VOSS / Fabric Engine)\nReads the name, location, model, serial number, running version, uptime, and the primary and backup software releases from show sys-info and show software.\nAnsible playbook:\n• voss_system_report.yml\nReturns:\n• hostname\n• location\n• model\n• serial\n• version\n• uptime\n• primary_release\n• backup_release"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "57e9c29e-8244-5b57-88c8-0867c439bf1b",
+            "versionId": 900,
+            "fromNode": "111b12de-769b-5df8-86d8-0e3de84ff8fe",
+            "fromHandle": "device",
+            "toNode": "776c188a-fea6-5a8d-a150-3a96f829b9a8",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

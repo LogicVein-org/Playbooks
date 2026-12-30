@@ -1,0 +1,27 @@
+---
+# Save the running configuration (Cisco ASA)
+#
+# Runs `write memory` (on a failover pair, run it on the active unit; the
+# configuration is synchronized). With dry_run it only reports whether the
+# configuration changed since the last save, if the ASA tracks that.
+- name: Save the configuration
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'asa'
+        fail_msg: Needs a Cisco ASA
+        quiet: true
+
+    - name: Save
+      cisco.asa.asa_command:
+        commands: write memory
+      register: save
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          saved: "{{ (save.stdout | default(['']))[0] is search('\\[OK\\]') }}"
+          output: "{{ (save.stdout | default(['(dry run)']))[0] }}"

@@ -1,0 +1,66 @@
+---
+# Remove VLANs from a trunk port (Cisco IOS / IOS-XE)
+#
+# Removes vlans (e.g. "98" or "98,100-110") from the trunk's allowed list
+# with `switchport trunk allowed vlan remove`. It refuses to remove the VLAN
+# whose SVI holds the address Ansible connects to.
+- name: Remove VLANs from a trunk
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    vlans: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+          - vlans is match('^\d+(-\d+)?(,\d+(-\d+)?)*$')
+        fail_msg: Needs a Cisco IOS or IOS-XE device, interface_name, and vlans such as 98 or 98,100-110
+        quiet: true
+
+    - name: Get the trunk and the management VLAN
+      cisco.ios.ios_command:
+        commands:
+          - show interfaces {{ interface_name }} switchport
+          - show ip interface brief | include ^Vlan
+      register: show
+      check_mode: false
+
+    - name: Expand the VLAN list
+      ansible.builtin.set_fact:
+        remove_ids: >-
+          {%- set ns = namespace(v=[]) -%}
+          {%- for part in vlans.split(',') -%}
+          {%- set ns.v = ns.v + range(part.split('-')[0] | int, part.split('-')[-1] | int + 1) | list -%}
+          {%- endfor -%}
+          {{ ns.v }}
+        mgmt_vlan: >-
+          {{ show.stdout[1] | regex_findall('(?m)^Vlan(\d+)\s+' ~ (ansible_host | regex_escape) ~ '\s') | map('int') | first | default(0) }}
+
+    - name: Refuse a non-trunk port, or the management VLAN
+      ansible.builtin.assert:
+        that:
+          - "show.stdout[0] is search('Administrative Mode: trunk')"
+          - mgmt_vlan | int not in remove_ids
+        fail_msg: "{{ interface_name }} isn't a trunk, or VLAN {{ mgmt_vlan }} carries the management address {{ ansible_host }}"
+        quiet: true
+
+    - name: Remove the VLANs
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - switchport trunk allowed vlan remove {{ vlans }}
+        match: none
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          allowed_vlans_before: >-
+            {{ show.stdout[0] | regex_findall('Trunking VLANs Enabled:\s*([\d,\s-]+|ALL)') | first | default('') | regex_replace('\s', '') }}
+          vlans_removed: "{{ vlans }}"
+          commands: "{{ config.commands | default([]) }}"

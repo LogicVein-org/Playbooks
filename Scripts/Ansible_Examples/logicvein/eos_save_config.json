@@ -1,0 +1,296 @@
+{
+    "versionId": -2,
+    "visualScriptId": "f60849dc-e5c5-56ad-b8f8-e88f1000d409",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - EOS - Save the configuration",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Save the running configuration if it has unsaved changes (Arista EOS)",
+    "nodes": [
+        {
+            "nodeId": "67e3a2f0-5d14-5e5e-a3e9-5f16866edacb",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "0aa40fcb-f0c6-5254-ae88-8fdb4c1567fa",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "61dec2ec-e127-565a-bd59-73ca2e510c82",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"eos_save_config.yml\",\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "f5d53f9b-3c2d-5dac-b7e0-cacb4b37475f",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Save the running configuration if it has unsaved changes (Arista EOS)<br>Compares running and startup configuration (`show running-config diffs`) and writes memory only if they differ.<br>Ansible playbook:<br>• eos_save_config.yml<br>Inputs:<br>• dry_run (true by default)<br>Returns:<br>• had_unsaved_changes<br>• unsaved_lines<br>• saved</span>",
+                "plainText": "Save the running configuration if it has unsaved changes (Arista EOS)\nCompares running and startup configuration (`show running-config diffs`) and writes memory only if they differ.\nAnsible playbook:\n• eos_save_config.yml\nInputs:\n• dry_run (true by default)\nReturns:\n• had_unsaved_changes\n• unsaved_lines\n• saved"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d3fad2cc-65a1-57b6-882e-9b3d3829d0c1",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "e388394d-d35f-5a0d-969c-7490e364b713",
+            "versionId": 900,
+            "fromNode": "67e3a2f0-5d14-5e5e-a3e9-5f16866edacb",
+            "fromHandle": "device",
+            "toNode": "61dec2ec-e127-565a-bd59-73ca2e510c82",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "eb4d0bb9-62f1-5c66-8da1-0dc18e2fbfe5",
+            "versionId": 900,
+            "fromNode": "61dec2ec-e127-565a-bd59-73ca2e510c82",
+            "fromHandle": "output",
+            "toNode": "d3fad2cc-65a1-57b6-882e-9b3d3829d0c1",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

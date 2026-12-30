@@ -1,0 +1,309 @@
+{
+    "versionId": -2,
+    "visualScriptId": "2ca86ea2-2763-5361-9115-ed48188fa3c1",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Remove SNMP communities",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Remove SNMP communities by name (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "166e5b9b-df67-50c1-bdc1-fc843bd22a2a",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "communities": {
+                                "value": "public,private"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "d0375b3a-1ad9-5b25-a32a-4603c13e8e21",
+                            "name": "communities",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "public,private",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "7428b6a3-70df-5971-b632-ceee4e164ba9",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "176d500f-094f-574f-9771-cc84bab13182",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_remove_snmp_communities.yml\",\n    {\n        \"communities\": lvi.get(\"communities\", default=\"public,private\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "79f15611-d64a-591f-b671-62e20061567c",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Remove SNMP communities by name (Cisco IOS / IOS-XE)<br>Removes the SNMPv1/v2c communities named in communities (by default the well-known public and private). Make sure your monitoring doesn't use them first. The configuration is read without logging it.<br>Ansible playbook:<br>• cisco_ios_remove_snmp_communities.yml<br>Inputs:<br>• communities<br>• dry_run (true by default)<br>Returns:<br>• removed_count<br>• communities_left</span>",
+                "plainText": "Remove SNMP communities by name (Cisco IOS / IOS-XE)\nRemoves the SNMPv1/v2c communities named in communities (by default the well-known public and private). Make sure your monitoring doesn't use them first. The configuration is read without logging it.\nAnsible playbook:\n• cisco_ios_remove_snmp_communities.yml\nInputs:\n• communities\n• dry_run (true by default)\nReturns:\n• removed_count\n• communities_left"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "afd99aaa-da77-578a-95f8-5a3108035461",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "6a4ac5c5-530b-56cf-8c09-6ced59a5315f",
+            "versionId": 900,
+            "fromNode": "166e5b9b-df67-50c1-bdc1-fc843bd22a2a",
+            "fromHandle": "device",
+            "toNode": "176d500f-094f-574f-9771-cc84bab13182",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "f925cd7b-9dc4-53ca-8e27-03ed8c98ddfc",
+            "versionId": 900,
+            "fromNode": "176d500f-094f-574f-9771-cc84bab13182",
+            "fromHandle": "output",
+            "toNode": "afd99aaa-da77-578a-95f8-5a3108035461",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

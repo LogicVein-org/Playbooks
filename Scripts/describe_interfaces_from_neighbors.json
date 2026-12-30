@@ -1,0 +1,474 @@
+{
+    "versionId": -2,
+    "visualScriptId": "42cfa509-d75c-5023-93bd-cf650384da88",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Script - Describe Interfaces from Neighbors",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Set each interface's description from the CDP or LLDP neighbor on it",
+    "nodes": [
+        {
+            "nodeId": "80671e63-b1a2-5010-aa75-b5ba0b5e0807",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "dry_run": {
+                                "value": "true"
+                            },
+                            "overwrite": {
+                                "value": "false"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "a0c7cf2b-4a99-54d2-9e89-d916edd81f53",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "bd9896cb-8a9e-5840-a733-923af066fd5d",
+                            "name": "overwrite",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "false",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "b8b9797e-b5f0-53aa-a20d-ef4626d84fc8",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Describe interfaces from their neighbors (Cisco IOS, Arista EOS)<br>Reads the CDP and LLDP neighbors netLD has collected, and sets descriptions such as To sw1 GigabitEthernet0/1. Skips interfaces with several neighbors.<br>Needs:<br>• An API key in the sandbox<br>• A neighbor collection job that has run<br>Inputs:<br>• dry_run: true by default. Shows the commands and changes nothing.<br>• overwrite: false by default. Keeps the descriptions already there.<br>Returns:<br>• changes: how many interfaces<br>• commands<br>• skipped: which interfaces, and why</span>",
+                "plainText": "Describe interfaces from their neighbors (Cisco IOS, Arista EOS)\nReads the CDP and LLDP neighbors netLD has collected, and sets descriptions such as To sw1 GigabitEthernet0/1. Skips interfaces with several neighbors.\nNeeds:\n• An API key in the sandbox\n• A neighbor collection job that has run\nInputs:\n• dry_run: true by default. Shows the commands and changes nothing.\n• overwrite: false by default. Keeps the descriptions already there.\nReturns:\n• changes: how many interfaces\n• commands\n• skipped: which interfaces, and why"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 380,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "028ded39-aabb-5a0f-a209-06c98b3d02dd",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Write Descriptions",
+            "nodeConfig": {
+                "script": "import re\n\nimport lvi_script_sandbox_utils as lvi\n\ndry_run = lvi.get(\"dry_run\", default=\"true\").strip().lower() != \"false\"\noverwrite = lvi.get(\"overwrite\", default=\"false\").strip().lower() == \"true\"\ndevice = lvi.device\n\nif device.adapterId not in (\"Cisco::IOS\", \"Arista::EOS\"):\n    lvi.fail(f\"This example knows Cisco IOS and Arista EOS commands, not {device.adapterId}\")\n\n\ndef clean(text):\n    \"\"\"Keep only safe characters: a neighbor chooses its own name, and it goes into a command.\"\"\"\n    return re.sub(r\"[^A-Za-z0-9_./:-]\", \"\", text or \"\")[:60]\n\n\ndef short_name(neighbor_id):\n    \"\"\" \"sw1.example.com\" and \"sw1(FOC1234)\" become \"sw1\"; an IP or MAC address stays whole.\"\"\"\n    name = neighbor_id.split(\"(\")[0]\n    if re.fullmatch(r\"[\\d.]+|[0-9A-Fa-f]{4}(\\.[0-9A-Fa-f]{4}){2}\", name):\n        return name\n    return clean(name.split(\".\")[0])\n\n\n# What netLD already knows about the device: no need to log in to it.\nwhere = {\"ipAddress\": device.ipAddress}\nneighbors = lvi.call_api(\"Telemetry.getNeighbors\", managedNetwork=device.network, **where) or []\ninterfaces = lvi.call_api(\"Inventory.getDeviceInterfaces\", network=device.network, **where) or []\ncurrent = {i[\"name\"]: (i.get(\"description\") or \"\").strip('\" ') for i in interfaces}\n\n# Group the CDP and LLDP neighbors by the interface they are on.\nfound = {}\nfor neighbor in neighbors:\n    if neighbor[\"protocol\"] in (\"CDP\", \"LLDP\") and neighbor.get(\"localInterface\"):\n        name = short_name(neighbor.get(\"otherId\") or \"\")\n        if name:\n            port = clean(neighbor.get(\"remoteInterface\"))\n            found.setdefault(neighbor[\"localInterface\"], {})[name] = f\"To {name} {port}\".strip()\n\ncommands, skipped = [], []\nfor interface, links in sorted(found.items()):\n    if interface not in current:\n        skipped.append(f\"{interface}: not in netLD's interface list\")\n    elif len(links) > 1:\n        skipped.append(f\"{interface}: {len(links)} neighbors, so it isn't a direct link\")\n    else:\n        old, new = current[interface], list(links.values())[0]\n        if old == new:\n            continue\n        if old and not overwrite:\n            skipped.append(f\"{interface}: keeps its description, {old!r}\")\n            continue\n        commands += [f\"interface {interface}\", f\" description {new}\"]\n\nchanges = len(commands) // 2\nif commands:\n    commands = [\"configure terminal\", *commands, \"end\", \"write memory\"]\n\nlvi.set(\n    dry_run=dry_run,\n    send=bool(commands) and not dry_run,  # the next node checks this\n    changes=changes,\n    commands=\"\\n\".join(commands),\n    skipped=\"\\n\".join(skipped) or \"none\",\n)",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "a8a2118f-fd79-58f8-9c7b-4578e5e4ce38",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Send Changes?",
+            "nodeConfig": {
+                "regex": "(?i)^true$",
+                "template": "{send}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "05e1ab52-b3eb-5744-9c3e-7ecd744b8016",
+            "versionId": 900,
+            "type": "run_code",
+            "alias": "Send Commands",
+            "nodeConfig": {
+                "block": {
+                    "type": "COMMAND",
+                    "prompt": "",
+                    "matchBy": "Regex",
+                    "commands": "{commands}",
+                    "responseTimeout": 60
+                },
+                "dontExit": false,
+                "replacements": []
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "run_code",
+                    "config": {
+                        "block": {
+                            "type": "CommandBlock"
+                        },
+                        "dontExit": {
+                            "type": "Boolean"
+                        },
+                        "replacements": {
+                            "type": "List"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {}
+                }
+            }
+        },
+        {
+            "nodeId": "bc351c27-47c2-58ae-a417-183818f4ed0f",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 1450,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "ef1ee47c-3fd4-5a06-a2f6-e4b10e4b7867",
+            "versionId": 900,
+            "fromNode": "80671e63-b1a2-5010-aa75-b5ba0b5e0807",
+            "fromHandle": "device",
+            "toNode": "028ded39-aabb-5a0f-a209-06c98b3d02dd",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "e4373eec-a158-5b1e-b269-b4c2c7943125",
+            "versionId": 900,
+            "fromNode": "028ded39-aabb-5a0f-a209-06c98b3d02dd",
+            "fromHandle": "output",
+            "toNode": "a8a2118f-fd79-58f8-9c7b-4578e5e4ce38",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "6a9063b2-46ef-54ab-bad3-cbf4868059c6",
+            "versionId": 900,
+            "fromNode": "a8a2118f-fd79-58f8-9c7b-4578e5e4ce38",
+            "fromHandle": "matches",
+            "toNode": "05e1ab52-b3eb-5744-9c3e-7ecd744b8016",
+            "toHandle": "device"
+        },
+        {
+            "edgeId": "fda3f0dd-869e-5acc-a30f-c0c536307e56",
+            "versionId": 900,
+            "fromNode": "05e1ab52-b3eb-5744-9c3e-7ecd744b8016",
+            "fromHandle": "output",
+            "toNode": "bc351c27-47c2-58ae-a417-183818f4ed0f",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

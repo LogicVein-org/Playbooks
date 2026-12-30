@@ -1,0 +1,309 @@
+{
+    "versionId": -2,
+    "visualScriptId": "575d971f-08b6-5ca2-9349-07002a13ae07",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Create VLANs",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Create VLANs (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "2f1f88ec-5aef-527c-b375-25705326b340",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "vlans": {
+                                "value": "100:Users,200:Voice"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "8182dc16-9b33-58e6-ac1c-d7f50ef46dd6",
+                            "name": "vlans",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "100:Users,200:Voice",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "4b35bdf5-dd04-52a8-85ea-c68285059b32",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "6fe1d47e-c7b7-5210-b973-381208bd13ad",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_create_vlans.yml\",\n    {\n        \"vlans\": lvi.get(\"vlans\", default=\"100:Users,200:Voice\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "24112170-5944-5a53-932a-1b7f5d98c21a",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Create VLANs (Cisco IOS / IOS-XE)<br>Creates the VLANs in vlans, written \"id:name\" and comma-separated (e.g. \"100:Users,200:Voice\"), and names them; existing VLANs are renamed if their name differs. Other VLANs aren't touched.<br>Ansible playbook:<br>• cisco_ios_create_vlans.yml<br>Inputs:<br>• vlans<br>• dry_run (true by default)<br>Returns:<br>• vlans<br>• commands</span>",
+                "plainText": "Create VLANs (Cisco IOS / IOS-XE)\nCreates the VLANs in vlans, written \"id:name\" and comma-separated (e.g. \"100:Users,200:Voice\"), and names them; existing VLANs are renamed if their name differs. Other VLANs aren't touched.\nAnsible playbook:\n• cisco_ios_create_vlans.yml\nInputs:\n• vlans\n• dry_run (true by default)\nReturns:\n• vlans\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d9f8879a-1a09-52c8-8895-b513f4491667",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "50881581-d908-51aa-8d2a-9ddc95d5c0c3",
+            "versionId": 900,
+            "fromNode": "2f1f88ec-5aef-527c-b375-25705326b340",
+            "fromHandle": "device",
+            "toNode": "6fe1d47e-c7b7-5210-b973-381208bd13ad",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "d9aa8c8d-5faa-5688-bc6a-0801418da76c",
+            "versionId": 900,
+            "fromNode": "6fe1d47e-c7b7-5210-b973-381208bd13ad",
+            "fromHandle": "output",
+            "toNode": "d9f8879a-1a09-52c8-8895-b513f4491667",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

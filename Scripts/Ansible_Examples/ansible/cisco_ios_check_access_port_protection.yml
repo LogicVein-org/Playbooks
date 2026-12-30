@@ -1,0 +1,50 @@
+---
+# Check spanning-tree edge protection on access ports (Cisco IOS / IOS-XE)
+#
+# Every access port should have PortFast and BPDU Guard, so a switch plugged
+# into a desk port can't disturb the spanning tree. Global defaults
+# (`spanning-tree portfast [edge] default`, `... bpduguard default`) count.
+# cisco_ios_enable_portfast_bpduguard.yml fixes the ports this flags.
+- name: Check access port protection
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the configuration
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | section ^interface
+          - show running-config | include ^spanning-tree
+      register: show
+
+    - name: Split it into interfaces
+      ansible.builtin.set_fact:
+        blocks: "{{ ('\n' ~ show.stdout[0]).split('\ninterface ')[1:] | select('search', 'switchport mode access') | list }}"
+        portfast_default: "{{ show.stdout[1] is search('spanning-tree portfast (edge )?default') }}"
+        bpduguard_default: "{{ show.stdout[1] is search('spanning-tree portfast (edge )?bpduguard default') }}"
+
+    - name: Check each access port
+      ansible.builtin.set_fact:
+        problems: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for b in blocks if b is not search('(?m)^ shutdown') -%}
+          {%- set name = b.split()[0] -%}
+          {%- if not portfast_default and b is not search('spanning-tree portfast') -%}
+          {%- set ns.rows = ns.rows + [name ~ ' has no PortFast'] -%}{%- endif -%}
+          {%- if not (bpduguard_default and (portfast_default or b is search('spanning-tree portfast')))
+          and b is not search('spanning-tree bpduguard enable') -%}
+          {%- set ns.rows = ns.rows + [name ~ ' has no BPDU Guard'] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          access_ports_checked: "{{ blocks | reject('search', '(?m)^ shutdown') | list | length }}"

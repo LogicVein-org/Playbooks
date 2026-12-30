@@ -1,0 +1,200 @@
+{
+    "versionId": -2,
+    "visualScriptId": "65b1e4ec-cea7-574c-ac36-297b8b45b785",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Multi-vendor - Report CDP and LLDP neighbors",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report CDP and LLDP neighbors (any supported platform)",
+    "nodes": [
+        {
+            "nodeId": "d240a347-56f8-5590-98ee-b8b3b5c37a9d",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {},
+                    "replacements": []
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "a38d8621-3311-547a-8a06-ba6aef09f17a",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"multi_lldp_cdp_neighbors.yml\",\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "981abd99-4fbf-5edb-a5d1-d40fffaa2e3a",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Report CDP and LLDP neighbors (any supported platform)<br>Lists the neighbors each discovery protocol sees: CDP (Cisco IOS / NX-OS) with each neighbor's address and platform, and LLDP where the platform supports it. A protocol that is turned off is reported, not fatal.<br>Ansible playbook:<br>• multi_lldp_cdp_neighbors.yml<br>Returns:<br>• cdp_neighbor_count<br>• cdp_neighbors<br>• outputs</span>",
+                "plainText": "Report CDP and LLDP neighbors (any supported platform)\nLists the neighbors each discovery protocol sees: CDP (Cisco IOS / NX-OS) with each neighbor's address and platform, and LLDP where the platform supports it. A protocol that is turned off is reported, not fatal.\nAnsible playbook:\n• multi_lldp_cdp_neighbors.yml\nReturns:\n• cdp_neighbor_count\n• cdp_neighbors\n• outputs"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "c468dc5b-960b-5d2a-a779-3860b5798def",
+            "versionId": 900,
+            "fromNode": "d240a347-56f8-5590-98ee-b8b3b5c37a9d",
+            "fromHandle": "device",
+            "toNode": "a38d8621-3311-547a-8a06-ba6aef09f17a",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

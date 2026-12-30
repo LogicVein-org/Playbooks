@@ -1,0 +1,335 @@
+{
+    "versionId": -2,
+    "visualScriptId": "6ca32e29-6e1d-5a23-930c-c6bf250b68e8",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - F5 BIG-IP - Set a pool member's state",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Enable, disable or force offline a pool member (F5 BIG-IP)",
+    "nodes": [
+        {
+            "nodeId": "4a6215aa-fca0-5568-8dc9-b41b301d3b28",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "pool": {
+                                "value": ""
+                            },
+                            "member": {
+                                "value": ""
+                            },
+                            "state": {
+                                "value": "disabled"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "99838be1-3a71-5022-a262-b1053425249b",
+                            "name": "pool",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "fabbb52c-438e-59a0-b0ff-09d420b53fbe",
+                            "name": "member",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "85d6682f-2154-542e-a40d-42b65e228545",
+                            "name": "state",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "disabled",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "3faa2f33-0861-5212-830a-7e658d01dee6",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "e89baee1-8abf-5c6d-90ce-ebc6ababcdba",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"bigip_pool_member_state.yml\",\n    {\n        \"pool\": lvi.get(\"pool\", default=\"\"),\n        \"member\": lvi.get(\"member\", default=\"\"),\n        \"state\": lvi.get(\"state\", default=\"disabled\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "a95239b0-17e8-5f8e-8571-7494dabfd142",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Enable, disable or force offline a pool member (F5 BIG-IP)<br>Takes a pool member out of service for maintenance, or puts it back. disabled lets existing connections finish (new ones go to other members); forced_offline also refuses persistent and active connections; enabled returns it to service. member is as the pool lists it (e.g. web1:80 or 10.0.0.5:443), in the /Common partition. On an HA pair, run it on the active device and then bigip_config_sync.<br>Ansible playbook:<br>• bigip_pool_member_state.yml<br>Inputs:<br>• pool (required)<br>• member (required)<br>• state<br>• dry_run (true by default)<br>Returns:<br>• pool<br>• member<br>• monitor_state<br>• state_before<br>• state_after<br>• changed</span>",
+                "plainText": "Enable, disable or force offline a pool member (F5 BIG-IP)\nTakes a pool member out of service for maintenance, or puts it back. disabled lets existing connections finish (new ones go to other members); forced_offline also refuses persistent and active connections; enabled returns it to service. member is as the pool lists it (e.g. web1:80 or 10.0.0.5:443), in the /Common partition. On an HA pair, run it on the active device and then bigip_config_sync.\nAnsible playbook:\n• bigip_pool_member_state.yml\nInputs:\n• pool (required)\n• member (required)\n• state\n• dry_run (true by default)\nReturns:\n• pool\n• member\n• monitor_state\n• state_before\n• state_after\n• changed"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "525b9a82-95d4-57b6-8bee-bf65564738cb",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "509ea064-c80b-54ac-b679-0550474ff66b",
+            "versionId": 900,
+            "fromNode": "4a6215aa-fca0-5568-8dc9-b41b301d3b28",
+            "fromHandle": "device",
+            "toNode": "e89baee1-8abf-5c6d-90ce-ebc6ababcdba",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "8eb6a8c7-be59-5074-8a83-14492145a850",
+            "versionId": 900,
+            "fromNode": "e89baee1-8abf-5c6d-90ce-ebc6ababcdba",
+            "fromHandle": "output",
+            "toNode": "525b9a82-95d4-57b6-8bee-bf65564738cb",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

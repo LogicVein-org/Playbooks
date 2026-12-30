@@ -1,0 +1,63 @@
+---
+# Check the device against a hardening baseline (Cisco IOS / IOS-XE)
+#
+# Checks the running configuration for common hardening settings (based on
+# the CIS Cisco IOS benchmark): password encryption, an enable secret, no
+# HTTP server, SSH version 2, AAA, logging, NTP, a banner, no default SNMP
+# communities and no Telnet. Each failed check is a violation; list check
+# IDs in skip_checks to leave them out. cisco_ios_apply_hardening_baseline.yml
+# fixes most of them.
+- name: Check the hardening baseline
+  hosts: all
+  gather_facts: false
+  vars:
+    skip_checks: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the running configuration
+      cisco.ios.ios_command:
+        commands: show running-config
+      register: show_run
+
+    - name: Define the checks
+      ansible.builtin.set_fact:
+        checks:
+          - {id: password-encryption, text: service password-encryption is on, pattern: '(?m)^service password-encryption', present: true}
+          - {id: enable-secret, text: an enable secret is set, pattern: '(?m)^enable secret', present: true}
+          - {id: no-enable-password, text: no enable password (reversible), pattern: '(?m)^enable password', present: false}
+          - {id: no-http-server, text: the HTTP server is off, pattern: '(?m)^ip http server', present: false}
+          - {id: ssh-v2, text: SSH version 2 only, pattern: '(?m)^ip ssh version 2', present: true}
+          - {id: aaa, text: AAA new-model is on, pattern: '(?m)^aaa new-model', present: true}
+          - {id: log-timestamps, text: log messages have timestamps, pattern: '(?m)^service timestamps log datetime', present: true}
+          - {id: remote-logging, text: a syslog host is set, pattern: '(?m)^logging (host )?\d', present: true}
+          - {id: ntp, text: an NTP server is set, pattern: '(?m)^ntp server', present: true}
+          - {id: banner, text: a login or MOTD banner is set, pattern: '(?m)^banner (motd|login)', present: true}
+          - {id: no-default-snmp, text: no public/private SNMP community, pattern: '(?m)^snmp-server community (public|private)\s', present: false}
+          - {id: no-telnet, text: no Telnet on VTY lines, pattern: '(?m)^ transport input (telnet|all)', present: false}
+          - {id: no-source-route, text: IP source routing is off, pattern: '(?m)^no ip source-route', present: true}
+          - {id: tcp-keepalives, text: TCP keepalives (in) are on, pattern: '(?m)^service tcp-keepalives-in', present: true}
+
+    - name: Run the checks
+      ansible.builtin.set_fact:
+        failed_checks: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- set skip = skip_checks.split(',') | map('trim') | list -%}
+          {%- for c in checks if c.id not in skip -%}
+          {%- if (show_run.stdout[0] is search(c.pattern)) != c.present -%}
+          {%- set ns.rows = ns.rows + [c] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ failed_checks | length == 0 }}"
+          violations: "{{ failed_checks | map(attribute='id') | zip(failed_checks | map(attribute='text')) | map('join', ': expected ') | list }}"
+          checks_run: "{{ checks | map(attribute='id') | reject('in', skip_checks.split(',') | map('trim') | list) | list | length }}"
+          failed_check_ids: "{{ failed_checks | map(attribute='id') | list }}"

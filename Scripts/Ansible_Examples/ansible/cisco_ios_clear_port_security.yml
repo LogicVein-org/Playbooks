@@ -1,0 +1,53 @@
+---
+# Clear port security on a port (Cisco IOS / IOS-XE)
+#
+# Clears the secure MAC addresses learned on interface_name (sticky and
+# dynamic), so a new device can connect, and recovers the port if a
+# security violation shut it down.
+- name: Clear port security
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and interface_name
+        quiet: true
+
+    - name: Get the port's security state
+      cisco.ios.ios_command:
+        commands:
+          - show port-security interface {{ interface_name }}
+          - show port-security address interface {{ interface_name }}
+      register: before
+      check_mode: false
+
+    - name: Clear the secure addresses
+      cisco.ios.ios_command:
+        commands: clear port-security all interface {{ interface_name }}
+      when: not ansible_check_mode
+
+    - name: Bounce the port if it was shut down by a violation
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - shutdown
+          - no shutdown
+        match: none
+      when: before.stdout[0] is search('Port Status\s*:\s*Secure-shutdown')
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          status_before: "{{ before.stdout[0] | regex_findall('Port Status\\s*:\\s*(.+)') | first | default('') | trim }}"
+          addresses_cleared: "{{ before.stdout[1] | regex_findall('[0-9a-f]{4}\\.[0-9a-f]{4}\\.[0-9a-f]{4}') }}"

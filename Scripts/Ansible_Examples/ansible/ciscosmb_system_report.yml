@@ -1,0 +1,39 @@
+---
+# Report the system (Cisco Small Business: CBS, SG)
+#
+# Reads the name, location, model, serial number, active and inactive
+# firmware versions and uptime from show version, show system and show
+# inventory.
+- name: Report the system
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ciscosmb'
+        fail_msg: Needs a Cisco Small Business switch
+        quiet: true
+
+    - name: Get the version, system and inventory
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop:
+        - show version
+        - show system
+        - show inventory
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ system | regex_findall('System Name:\\s*(\\S.*?)\\s*$', multiline=True) | first | default('') }}"
+          location: "{{ system | regex_findall('System Location: *(\\S.*?)? *$', multiline=True) | first | default('') }}"
+          model: "{{ inventory | regex_findall('PID:\\s*(\\S+)') | first | default('') }}"
+          serial: "{{ inventory | regex_findall('SN:\\s*(\\S+)') | first | default('') }}"
+          version: "{{ version | regex_findall('Active-image[\\s\\S]*?Version:\\s*(\\S+)') | first | default('') }}"
+          inactive_version: "{{ version | regex_findall('Inactive-image[\\s\\S]*?Version:\\s*(\\S+)') | first | default('') }}"
+          uptime: "{{ system | regex_findall('System Up Time \\([^)]*\\):\\s*(\\S+)') | first | default('') }}"
+      vars:
+        version: "{{ show.results[0].stdout }}"
+        system: "{{ show.results[1].stdout }}"
+        inventory: "{{ show.results[2].stdout }}"

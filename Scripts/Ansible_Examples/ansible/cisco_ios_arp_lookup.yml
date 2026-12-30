@@ -1,0 +1,48 @@
+---
+# Look up an ARP entry (Cisco IOS / IOS-XE)
+#
+# Finds the ARP entries for address, an IP address or a MAC address (any
+# common format), in the global table or in vrf.
+- name: Look up an ARP entry
+  hosts: all
+  gather_facts: false
+  vars:
+    address: ""
+    vrf: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - address | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and address (an IP or MAC address)
+        quiet: true
+
+    - name: Work out what to search for
+      ansible.builtin.set_fact:
+        is_ip: "{{ address is match('^\\d+\\.\\d+\\.\\d+\\.\\d+$') }}"
+        mac_hex: "{{ address | lower | regex_replace('[^0-9a-f]', '') }}"
+
+    - name: Get the ARP table
+      cisco.ios.ios_command:
+        commands: show ip arp{{ (' vrf ' ~ vrf) if vrf else '' }}
+      register: show
+
+    - name: Read the entries
+      ansible.builtin.set_fact:
+        entries: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for ip, age, mac, iface in show.stdout[0]
+          | regex_findall('(?m)^Internet\s+(\S+)\s+(\S+)\s+([0-9a-f.]{14}|Incomplete)\s+ARPA\s*(\S*)') -%}
+          {%- if (is_ip and ip == address) or (not is_ip and mac | replace('.', '') == mac_hex) -%}
+          {%- set ns.rows = ns.rows + [{'ip': ip, 'mac': mac, 'age_minutes': age, 'interface': iface}] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          address: "{{ address }}"
+          found: "{{ entries | length > 0 }}"
+          entries: "{{ entries }}"

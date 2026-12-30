@@ -1,0 +1,44 @@
+---
+# Check temperature, cooling and power (Arista EOS)
+#
+# Reads the system environment as JSON and flags a temperature or cooling
+# status other than OK, and any power supply that isn't ok.
+- name: Check the environment
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'eos'
+        fail_msg: Needs an Arista EOS device
+        quiet: true
+
+    - name: Get the environment
+      arista.eos.eos_command:
+        commands:
+          - command: show system environment temperature
+            output: json
+          - command: show system environment cooling
+            output: json
+          - command: show system environment power
+            output: json
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          temperature_status: "{{ show.stdout[0].systemStatus | default('unknown') }}"
+          cooling_status: "{{ show.stdout[1].systemStatus | default('unknown') }}"
+      vars:
+        problems: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- if show.stdout[0].systemStatus | default('') != 'temperatureOk' -%}
+          {%- set ns.rows = ns.rows + ['Temperature status is ' ~ show.stdout[0].systemStatus | default('unknown')] -%}{%- endif -%}
+          {%- if show.stdout[1].systemStatus | default('') != 'coolingOk' -%}
+          {%- set ns.rows = ns.rows + ['Cooling status is ' ~ show.stdout[1].systemStatus | default('unknown')] -%}{%- endif -%}
+          {%- for slot, ps in (show.stdout[2].powerSupplies | default({})).items() if ps.state | default('') != 'ok' -%}
+          {%- set ns.rows = ns.rows + ['Power supply ' ~ slot ~ ' is ' ~ ps.state | default('unknown')] -%}
+          {%- endfor -%}
+          {{ ns.rows }}

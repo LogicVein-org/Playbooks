@@ -1,0 +1,58 @@
+---
+# Configure storm control on access ports (Cisco IOS / IOS-XE)
+#
+# Limits broadcast and multicast traffic on every access port (or just
+# interface_name) to level_percent of the bandwidth, and sends a trap when
+# the limit is hit, so a loop or a misbehaving host can't flood the VLAN.
+- name: Configure storm control
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    level_percent: "5.00"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - level_percent | float > 0 and level_percent | float <= 100
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and level_percent (0-100)
+        quiet: true
+
+    - name: Get the interface configuration
+      cisco.ios.ios_command:
+        commands: show running-config | section ^interface
+      register: show
+      check_mode: false
+
+    - name: Split the configuration into interfaces
+      ansible.builtin.set_fact:
+        blocks: "{{ ('\n' ~ show.stdout[0]).split('\ninterface ')[1:] }}"
+
+    - name: Pick the ports
+      ansible.builtin.set_fact:
+        targets: >-
+          {{ [interface_name] if interface_name else
+          blocks | select('search', 'switchport mode access') | map('split') | map('first') | list }}
+
+    - name: Configure each port
+      cisco.ios.ios_config:
+        parents: interface {{ item }}
+        lines:
+          - storm-control broadcast level {{ '%.2f' | format(level_percent | float) }}
+          - storm-control multicast level {{ '%.2f' | format(level_percent | float) }}
+          - storm-control action trap
+      loop: "{{ targets }}"
+      register: config
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          ports: "{{ targets }}"
+          level_percent: "{{ '%.2f' | format(level_percent | float) }}"
+          ports_changed: "{{ config.results | default([]) | selectattr('changed') | map(attribute='item') | list }}"

@@ -1,0 +1,43 @@
+---
+# Report port status (ArubaOS-Switch / HP ProCurve)
+#
+# Lists each port's state (Up, Down, or Disabled when shut down) and mode
+# from show interfaces brief, with counts, and the ports that are enabled
+# but down: the ones to check for a cable or device fault.
+- name: Report port status
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'arubaoss'
+        fail_msg: Needs an ArubaOS-Switch (ProCurve) device
+        quiet: true
+
+    - name: Get the port status
+      ansible.netcommon.cli_command:
+        command: show interfaces brief
+      register: show
+
+    - name: Read each port
+      ansible.builtin.set_fact:
+        ports: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for line in show.stdout.splitlines() -%}
+          {%- set m = line | regex_findall('^\s*(\S+)\s+(\S+)\s+\|\s+\S+\s+(Yes|No)\s+(Up|Down)\s+(\S+)') -%}
+          {%- if m -%}
+          {%- set ns.rows = ns.rows + [{'port': m[0][0], 'type': m[0][1], 'enabled': m[0][2] == 'Yes',
+          'status': m[0][3] if m[0][2] == 'Yes' else 'Disabled', 'mode': m[0][4]}] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          total: "{{ ports | length }}"
+          up: "{{ ports | selectattr('status', 'equalto', 'Up') | list | length }}"
+          down: "{{ ports | selectattr('status', 'equalto', 'Down') | list | length }}"
+          disabled: "{{ ports | selectattr('status', 'equalto', 'Disabled') | list | length }}"
+          down_ports: "{{ ports | selectattr('status', 'equalto', 'Down') | map(attribute='port') | list }}"
+          ports: "{{ ports }}"

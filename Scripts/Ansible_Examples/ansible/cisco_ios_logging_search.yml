@@ -1,0 +1,35 @@
+---
+# Search the log buffer (Cisco IOS / IOS-XE)
+#
+# Returns the lines of the local log buffer that match pattern (a regular
+# expression, case-insensitive), newest last, up to max_lines; e.g.
+# "UPDOWN|ERR-DISABLE" to see link and port problems.
+- name: Search the log buffer
+  hosts: all
+  gather_facts: false
+  vars:
+    pattern: "%LINK-3-UPDOWN|%ERR-DISABLE|%SYS-5-RELOAD"
+    max_lines: "200"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - pattern | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and pattern
+        quiet: true
+
+    - name: Get the log buffer
+      cisco.ios.ios_command:
+        commands: show logging
+      register: show
+
+    - name: Find the matching lines
+      ansible.builtin.set_fact:
+        matching: "{{ show.stdout[0].split('Log Buffer')[-1].splitlines() | select('search', '(?i)' ~ pattern) | list }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          match_count: "{{ matching | length }}"
+          lines: "{{ matching[-(max_lines | int) :] }}"

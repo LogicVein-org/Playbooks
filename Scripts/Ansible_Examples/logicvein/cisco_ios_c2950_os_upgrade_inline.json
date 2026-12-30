@@ -1,0 +1,963 @@
+{
+    "versionId": -2,
+    "visualScriptId": "6e3eaefa-9902-511b-9bee-9a33feafcaa4",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Complete OS upgrade or downgrade (Catalyst 2950, playbooks inline)",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Move a Catalyst 2950 to another 12.1 crypto (k2) image, up or down, deleting the old image to make room in its 8 MB of flash. Each step's playbook is in its Script node.",
+    "nodes": [
+        {
+            "nodeId": "528df8ef-b9ae-5e99-9f33-b150b818457b",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "target_version": {
+                                "value": "12.1(22)EA13"
+                            },
+                            "image_file": {
+                                "value": "c2950-i6k2l2q4-mz.121-22.EA13.bin"
+                            },
+                            "expected_md5": {
+                                "value": ""
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "b2c6d10a-0afc-521c-918a-81268525889d",
+                            "name": "target_version",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "12.1(22)EA13",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "2d314c40-fe1d-5df2-bde0-1ed036056d51",
+                            "name": "image_file",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "c2950-i6k2l2q4-mz.121-22.EA13.bin",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "ef17c38b-333a-5a09-977a-d8029ac6b43c",
+                            "name": "expected_md5",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "9291bc40-638c-5115-be24-07d1cc4157ea",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "17ca2ec5-2c85-5aed-93a7-a1c425817afa",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Move a Catalyst 2950 to another 12.1 crypto (k2) image, up or down, deleting the old image to make room in its 8 MB of flash. Each step's playbook is in its Script node.<br>Steps:<br>• Pre-check: cisco_ios_upgrade_precheck.yml<br>• Make Room: cisco_ios_make_flash_room.yml<br>• OS Image: File Upload node, TFTP to flash:{image_file} (pick the image in it)<br>• Verify MD5: cisco_ios_verify_image_md5.yml<br>• Set Boot Image: cisco_ios_set_boot_image.yml<br>• Reload: cisco_ios_schedule_reload.yml<br>• Wait for Reload: 8 minutes (Sleep node)<br>• Check New Version: cisco_ios_verify_version.yml<br>Needs:<br>• Old SSH algorithms: each step runs with legacy_ssh=True<br>Inputs:<br>• target_version<br>• image_file<br>• expected_md5 (required)<br>• dry_run (true by default): runs the checks, previews Make Room, stops before the upload<br>A failed step stops the Playbook. Results are globals named after each step (e.g. verify_md5_actual_md5).</span>",
+                "plainText": "Move a Catalyst 2950 to another 12.1 crypto (k2) image, up or down, deleting the old image to make room in its 8 MB of flash. Each step's playbook is in its Script node.\nSteps:\n• Pre-check: cisco_ios_upgrade_precheck.yml\n• Make Room: cisco_ios_make_flash_room.yml\n• OS Image: File Upload node, TFTP to flash:{image_file} (pick the image in it)\n• Verify MD5: cisco_ios_verify_image_md5.yml\n• Set Boot Image: cisco_ios_set_boot_image.yml\n• Reload: cisco_ios_schedule_reload.yml\n• Wait for Reload: 8 minutes (Sleep node)\n• Check New Version: cisco_ios_verify_version.yml\nNeeds:\n• Old SSH algorithms: each step runs with legacy_ssh=True\nInputs:\n• target_version\n• image_file\n• expected_md5 (required)\n• dry_run (true by default): runs the checks, previews Make Room, stops before the upload\nA failed step stops the Playbook. Results are globals named after each step (e.g. verify_md5_actual_md5)."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 380,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d1c2b5fc-47a2-5e04-a3a2-80c40cf47a27",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Pre-check",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"12.1(22)EA13\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"c2950-i6k2l2q4-mz.121-22.EA13.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n# Before anything is uploaded: the inputs with no default must be set.\nmissing = [name for name in [\"expected_md5\"] if not inputs[name].strip()]\nif missing:\n    lvi.fail(\"Pre-check: set \" + \", \".join(missing) + \" in the Device Search node\")\n\n# cisco_ios_upgrade_precheck.yml, inline: no file to copy (the examples' ansible.cfg in scripts/ansible still applies).\nPLAYBOOK = r\"\"\"---\n# Check a switch is ready for an IOS upgrade (Cisco IOS, bundle mode)\n#\n# Checks that the device isn't already running target_version, boots a\n# .bin image (bundle mode: for IOS-XE INSTALL mode use\n# cisco_ios_xe_upgrade_precheck.yml), and has min_free_mb free in flash\n# for the image. With check_image=true (the default) image_file must also\n# be in flash already; the complete OS upgrade Playbook sets it to false,\n# as it checks before uploading the image. Each problem is a violation;\n# compliant means ready to upgrade.\n- name: Check readiness for an IOS upgrade\n  hosts: all\n  gather_facts: false\n  vars:\n    target_version: 15.2(7)E10\n    image_file: c2960x-universalk9-mz.152-7.E10.bin\n    min_free_mb: \"40\"\n    check_image: \"true\"\n  tasks:\n    - name: Check the platform and inputs\n      ansible.builtin.assert:\n        that:\n          - ansible_network_os.split('.')[-1] == 'ios'\n          - target_version | length > 0\n          - image_file | length > 0 and ':' not in image_file\n        fail_msg: Needs a Cisco IOS device, target_version and image_file (a file name, without flash:)\n        quiet: true\n\n    - name: Get the version and flash contents\n      cisco.ios.ios_command:\n        commands:\n          - show version\n          - \"dir flash:\"\n      register: show\n\n    - name: Read the current state\n      ansible.builtin.set_fact:\n        current_version: \"{{ show.stdout[0] | regex_findall('Version ([\\\\w.()]+)') | first | default('unknown') }}\"\n        running_image: \"{{ show.stdout[0] | regex_findall('System image file is \\\"(\\\\S+)\\\"') | first | default('') }}\"\n        image_present: \"{{ show.stdout[1] is search('\\\\s' ~ (image_file.split(':')[-1].split('/')[-1] | regex_escape) ~ '\\\\s*$', multiline=true) }}\"\n        free_mb: \"{{ ((show.stdout[1] | regex_findall('(\\\\d+) bytes free') | first | default(0) | int) / 1048576) | int }}\"\n\n    - name: List the problems\n      ansible.builtin.set_fact:\n        problems: >-\n          {{ (['Already running ' ~ target_version] if current_version == target_version else [])\n          + (['Boots ' ~ running_image ~ ' (INSTALL mode): use cisco_ios_xe_upgrade_precheck.yml']\n             if running_image is search('packages.conf') else [])\n          + ([image_file ~ ' is not in flash'] if check_image | bool and not image_present else [])\n          + (['Only ' ~ free_mb ~ ' MB free in flash, ' ~ min_free_mb ~ ' MB needed']\n             if not image_present and free_mb | int < min_free_mb | int else [])\n          }}\n\n    - name: Report\n      ansible.builtin.debug:\n        msg:\n          compliant: \"{{ problems | length == 0 }}\"\n          violations: \"{{ problems }}\"\n          current_version: \"{{ current_version }}\"\n          target_version: \"{{ target_version }}\"\n          running_image: \"{{ running_image }}\"\n          free_mb: \"{{ free_mb | int }}\"\n\"\"\"\n\nresult = lvi.run_ansible(\n    PLAYBOOK,\n    {\n        \"target_version\": inputs[\"target_version\"],\n        \"image_file\": inputs[\"image_file\"],\n        \"check_image\": \"false\",\n        \"min_free_mb\": \"0\",\n    },\n    legacy_ssh=True,\n)\nif not result.ok:\n    lvi.fail(\"Pre-check: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# Stop the upgrade here unless the check passed.\nif str(report[\"compliant\"]).lower() != \"true\":\n    lvi.fail(\"Pre-check: \" + \"; \".join(str(v) for v in report[\"violations\"]))\n# The results become globals named after this step, e.g. pre_check_compliant.\nlvi.set(**inputs, **{\"pre_check_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "e67f1013-f24d-56c1-81d3-77dd90219e4a",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Make Room",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"12.1(22)EA13\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"c2950-i6k2l2q4-mz.121-22.EA13.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = inputs[\"dry_run\"].strip().lower() != \"false\"\n\n# cisco_ios_make_flash_room.yml, inline: no file to copy (the examples' ansible.cfg in scripts/ansible still applies).\nPLAYBOOK = r\"\"\"---\n# Make room in flash for a new image (Cisco IOS)\n#\n# For a switch with little flash, such as a Catalyst 2950. Deletes an old\n# copy of image_file (or the copy stops to ask to overwrite it), then, while\n# less than needed_kb is free: remove_path, other .bin images\n# (remove_old_images), and last the running image, if at the top of flash\n# (remove_running_image: it runs on from RAM, but can't boot until the new\n# image is in).\n# Nothing when that can't make room. A dry run lists what it would delete.\n- name: Make room in flash for a new image\n  hosts: all\n  gather_facts: false\n  vars:\n    image_file: c2950-i6k2l2q4-mz.121-22.EA13.bin\n    # Either Catalyst 2950 image of the complete upgrade (12.1(22)EA13 is 3635 KB).\n    needed_kb: \"3640\"\n    filesystem: flash\n    # Also deleted when there isn't room, e.g. flash:html (the web interface files); empty for none.\n    remove_path: \"\"\n    remove_old_images: \"true\"\n    remove_running_image: \"false\"\n  tasks:\n    - name: Check the platform and inputs\n      ansible.builtin.assert:\n        that:\n          - ansible_network_os.split('.')[-1] == 'ios'\n          - image_file is match('^[^:/\\s]+$')\n          - needed_kb is match('^\\d+$')\n          - filesystem is match('^\\w+$')\n          - remove_path == '' or remove_path is match('^\\w+:/?\\S+$')\n        fail_msg: >-\n          Needs a Cisco IOS device, image_file (a file name, without flash:), needed_kb (a number of KB),\n          filesystem (e.g. flash) and remove_path (e.g. flash:html, or empty)\n        quiet: true\n\n    - name: Get the flash contents and the running image\n      cisco.ios.ios_command:\n        commands:\n          - \"dir {{ filesystem }}:\"\n          - show version | include System image file\n      register: show\n      check_mode: false\n\n    - name: Read the free space, the running image and the files\n      ansible.builtin.set_fact:\n        free_kb: \"{{ ((show.stdout[0] | regex_findall('(\\\\d+) bytes free') | first | default(0) | int) / 1024) | int }}\"\n        running: \"{{ show.stdout[1] | regex_findall('\\\"(\\\\S+)\\\"') | first | default('') | regex_replace('^\\\\w+:/?', '') }}\"\n        # Each listing line as [permissions, size, name].\n        entries: \"{{ show.stdout[0] | regex_findall('(?m)^\\\\s*\\\\d+\\\\s+(\\\\S+)\\\\s+(\\\\d+)\\\\s.*\\\\s(\\\\S+)\\\\s*$') }}\"\n        remove_name: \"{{ remove_path.split(':')[-1].strip('/') }}\"\n\n    - name: Refuse to delete the running image\n      ansible.builtin.assert:\n        that:\n          - remove_name == '' or (running ~ '/') is not match((remove_name | regex_escape) ~ '/')\n          - running.split('/')[-1] != image_file\n        fail_msg: >-\n          {{ 'The switch already boots ' ~ image_file if running.split('/')[-1] == image_file\n          else 'The switch boots ' ~ running ~ ', which is in ' ~ remove_path }}\n        quiet: true\n\n    - name: List remove_path's files, in its subdirectories too\n      cisco.ios.ios_command:\n        commands: dir /recursive {{ remove_path }}\n      register: listing\n      check_mode: false\n      when: remove_name != '' and entries | selectattr(2, 'equalto', remove_name) | selectattr(0, 'match', 'd') | list | length > 0\n\n    - name: Work out what to delete\n      ansible.builtin.set_fact:\n        plan: >-\n          {%- set ns = namespace(items=[], optional=[], free=free_kb | int) -%}\n          {%- for e in entries if e[2] == image_file and e[0] is match('-') -%}\n            {%- set ns.items = ns.items + [{'path': filesystem ~ ':' ~ e[2], 'kb': (e[1] | int / 1024) | int}] -%}\n            {%- set ns.free = ns.free + (e[1] | int / 1024) | int -%}\n          {%- endfor -%}\n          {%- for e in entries if remove_name != '' and e[2] == remove_name -%}\n            {%- set size = (listing.stdout[0] | regex_findall('(?m)^\\s*\\d+\\s+-\\S+\\s+(\\d+)\\s') | map('int') | sum)\n                if listing.stdout is defined else e[1] | int -%}\n            {%- set ns.optional = ns.optional + [{'path': remove_path, 'kb': (size / 1024) | int}] -%}\n          {%- endfor -%}\n          {%- if remove_old_images | bool -%}\n            {%- for e in entries if e[0] is match('-') and e[2] is search('\\.bin$') and e[2] not in [image_file, running] -%}\n              {%- set ns.optional = ns.optional + [{'path': filesystem ~ ':' ~ e[2], 'kb': (e[1] | int / 1024) | int}] -%}\n            {%- endfor -%}\n          {%- endif -%}\n          {%- if remove_running_image | bool -%}\n            {%- for e in entries if e[0] is match('-') and e[2] == running and e[2] != image_file -%}\n              {%- set ns.optional = ns.optional + [{'path': filesystem ~ ':' ~ e[2], 'kb': (e[1] | int / 1024) | int}] -%}\n            {%- endfor -%}\n          {%- endif -%}\n          {%- for item in ns.optional if ns.free < needed_kb | int -%}\n            {%- set ns.items = ns.items + [item] -%}\n            {%- set ns.free = ns.free + item.kb -%}\n          {%- endfor -%}\n          {{ {'delete': ns.items, 'free_kb': ns.free} }}\n\n    - name: Fail before deleting anything when that still leaves too little room\n      ansible.builtin.assert:\n        that:\n          - plan.free_kb | int >= needed_kb | int\n        fail_msg: >-\n          Only {{ free_kb }} KB free in flash, {{ needed_kb }} KB needed, and deleting\n          {{ (plan.delete | map(attribute='path') | join(', ')) or 'nothing' }} would leave {{ plan.free_kb }} KB\n        quiet: true\n\n    - name: Delete\n      cisco.ios.ios_command:\n        commands:\n          # 12.1 still asks \"Delete filename [...]?\" despite /force; Enter keeps the name.\n          - command: delete /force /recursive {{ item.path }}\n            prompt: 'Delete filename \\[\\S*\\]\\?'\n            answer: \"\"\n      loop: \"{{ plan.delete }}\"\n      loop_control:\n        label: \"{{ item.path }}\"\n      when: not ansible_check_mode\n\n    - name: Get the free space now\n      cisco.ios.ios_command:\n        commands: \"dir {{ filesystem }}:\"\n      register: after\n      check_mode: false\n\n    - name: Read the free space now\n      ansible.builtin.set_fact:\n        free_kb_after: \"{{ ((after.stdout[0] | regex_findall('(\\\\d+) bytes free') | first | default(0) | int) / 1024) | int }}\"\n\n    - name: Fail when there still isn't room\n      ansible.builtin.assert:\n        that:\n          - ansible_check_mode or free_kb_after | int >= needed_kb | int\n        fail_msg: Only {{ free_kb_after }} KB free in flash after deleting, {{ needed_kb }} KB needed\n        quiet: true\n\n    - name: Report\n      ansible.builtin.debug:\n        msg:\n          free_kb_before: \"{{ free_kb | int }}\"\n          free_kb_after: \"{{ free_kb_after | int }}\"\n          needed_kb: \"{{ needed_kb | int }}\"\n          deleted: \"{{ [] if ansible_check_mode else plan.delete | map(attribute='path') | list }}\"\n          would_delete: \"{{ plan.delete | map(attribute='path') | list }}\"\n          running_image_deleted: \"{{ not ansible_check_mode and (filesystem ~ ':' ~ running) in (plan.delete | map(attribute='path') | list) }}\"\n\"\"\"\n\nresult = lvi.run_ansible(\n    PLAYBOOK,\n    {\n        \"image_file\": inputs[\"image_file\"],\n        \"needed_kb\": \"3640\",\n        \"remove_running_image\": \"true\",\n    },\n    check=dry_run,\n    diff=True,\n    timeout=110,\n    legacy_ssh=True,\n)\nif not result.ok:\n    lvi.fail(\"Make Room: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# The results become globals named after this step, e.g. make_room_free_kb_before.\nlvi.set(**inputs, **{\"make_room_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "3f743342-8cdc-52fa-b13f-efd2f59e6943",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not a Dry Run?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{dry_run}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "899eda3e-cda4-5769-b7aa-dfdf43e69871",
+            "versionId": 900,
+            "type": "upload_file",
+            "alias": "OS Image",
+            "nodeConfig": {
+                "source": "",
+                "destination": "flash:{image_file}",
+                "transferType": "TFTP",
+                "copyCommand": "conf t\nfile prompt quiet\nend\ncopy tftp://tftp.host/{image_file} flash:{image_file}\nconf t\nfile prompt alert\nend",
+                "responseTimeout": 600
+            },
+            "nodeProperties": {
+                "x": 1450,
+                "y": 200,
+                "data": {
+                    "name": "upload_file",
+                    "config": {
+                        "block": {
+                            "type": "FileTransferBlock"
+                        },
+                        "copyCommand": {
+                            "type": "CommandBlock"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "job_results",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "job_errors",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "e1cba34d-4271-5c47-b177-edc5bcdbf308",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Verify MD5",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"12.1(22)EA13\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"c2950-i6k2l2q4-mz.121-22.EA13.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n\n# cisco_ios_verify_image_md5.yml, inline: no file to copy (the examples' ansible.cfg in scripts/ansible still applies).\nPLAYBOOK = r\"\"\"---\n# Verify an OS image's MD5 checksum (Cisco IOS / IOS-XE)\n#\n# Runs `verify /md5` on image_file and compares the result with\n# expected_md5 (from the vendor's download page). Hashing a large image\n# takes a while, so this task allows 80 s; run it with a longer\n# run_ansible() timeout (the LogicVein Playbook uses 110 s).\n- name: Verify an image's MD5 checksum\n  hosts: all\n  gather_facts: false\n  vars:\n    image_file: flash:cat9k_iosxe.17.12.04.SPA.bin\n    expected_md5: \"\"\n  tasks:\n    - name: Check the platform and inputs\n      ansible.builtin.assert:\n        that:\n          - ansible_network_os.split('.')[-1] == 'ios'\n          - image_file is match('^\\S+:\\S+$')\n          - expected_md5 is match('^[0-9a-fA-F]{32}$')\n        fail_msg: Needs a Cisco IOS or IOS-XE device, image_file (e.g. flash:image.bin) and expected_md5\n        quiet: true\n\n    - name: Hash the image\n      cisco.ios.ios_command:\n        commands: verify /md5 {{ image_file }}\n      register: verify\n      vars:\n        ansible_command_timeout: 80\n\n    - name: Read the checksum\n      ansible.builtin.set_fact:\n        actual_md5: \"{{ verify.stdout[0] | regex_findall('=\\\\s*([0-9a-fA-F]{32})') | first | default('') | lower }}\"\n\n    - name: Report\n      ansible.builtin.debug:\n        msg:\n          compliant: \"{{ actual_md5 == expected_md5 | lower }}\"\n          violations: >-\n            {{ [] if actual_md5 == expected_md5 | lower\n            else [image_file ~ ' MD5 is ' ~ (actual_md5 or 'unreadable') ~ ', expected ' ~ expected_md5 | lower] }}\n          image_file: \"{{ image_file }}\"\n          actual_md5: \"{{ actual_md5 }}\"\n\"\"\"\n\nresult = lvi.run_ansible(\n    PLAYBOOK,\n    {\n        \"image_file\": \"flash:\" + inputs[\"image_file\"],\n        \"expected_md5\": inputs[\"expected_md5\"],\n    },\n    timeout=110,\n    legacy_ssh=True,\n)\nif not result.ok:\n    lvi.fail(\"Verify MD5: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# Stop the upgrade here unless the check passed.\nif str(report[\"compliant\"]).lower() != \"true\":\n    lvi.fail(\"Verify MD5: \" + \"; \".join(str(v) for v in report[\"violations\"]))\n# The results become globals named after this step, e.g. verify_md5_compliant.\nlvi.set(**inputs, **{\"verify_md5_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 1750,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "0f6a1071-7067-5737-9de2-135936277e0d",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Set Boot Image",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"12.1(22)EA13\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"c2950-i6k2l2q4-mz.121-22.EA13.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = inputs[\"dry_run\"].strip().lower() != \"false\"\n\n# cisco_ios_set_boot_image.yml, inline: no file to copy (the examples' ansible.cfg in scripts/ansible still applies).\nPLAYBOOK = r\"\"\"---\n# Set the boot image (Cisco IOS, bundle mode)\n#\n# Makes image_file the first `boot system` entry, keeping the current image\n# as a fallback (keep_fallback=true), and saves the configuration. The new\n# image is used at the next reload (see cisco_ios_schedule_reload.yml). Devices\n# booting packages.conf (IOS-XE INSTALL mode) are refused: upgrade those\n# with `install add ... activate commit`.\n- name: Set the boot image\n  hosts: all\n  gather_facts: false\n  vars:\n    image_file: flash:c2960x-universalk9-mz.152-7.E10.bin\n    keep_fallback: \"true\"\n  tasks:\n    - name: Check the platform and inputs\n      ansible.builtin.assert:\n        that:\n          - ansible_network_os.split('.')[-1] == 'ios'\n          - image_file is match('^\\S+:\\S+$')\n        fail_msg: Needs a Cisco IOS device, and image_file (e.g. flash:image.bin)\n        quiet: true\n\n    - name: Get the boot configuration, the running image and the file\n      cisco.ios.ios_command:\n        commands:\n          - show running-config | include ^boot system\n          - show version | include System image file\n          - dir {{ image_file }}\n      register: show\n      check_mode: false\n\n    - name: Read the current state\n      ansible.builtin.set_fact:\n        boot_lines: \"{{ show.stdout[0].splitlines() | map('trim') | select('match', 'boot system') | list }}\"\n        running_image: \"{{ show.stdout[1] | regex_findall('\\\"(\\\\S+)\\\"') | first | default('') }}\"\n\n    - name: Refuse INSTALL mode, or a missing image\n      ansible.builtin.assert:\n        that:\n          - running_image is not search('packages.conf')\n          # A listing line ending in the file's name (dir lists a file in a subdirectory by its\n          # name alone): `%Error opening flash:x.bin` names the file too.\n          - show.stdout[2] is search('\\s' ~ (image_file.split(':')[-1].split('/')[-1] | regex_escape) ~ '\\s*$', multiline=true)\n        fail_msg: The device boots packages.conf (INSTALL mode), or {{ image_file }} isn't there\n        quiet: true\n\n    - name: Work out the boot lines\n      ansible.builtin.set_fact:\n        wanted_lines: >-\n          {{ ['boot system ' ~ image_file]\n          + (['boot system ' ~ running_image] if keep_fallback | bool and running_image and running_image != image_file else []) }}\n\n    - name: Set the boot images\n      cisco.ios.ios_config:\n        before:\n          - no boot system\n        lines: \"{{ wanted_lines }}\"\n        match: none\n        save_when: changed\n      register: config\n      when: boot_lines != wanted_lines\n\n    - name: Report\n      ansible.builtin.debug:\n        msg:\n          running_image: \"{{ running_image }}\"\n          boot_lines_before: \"{{ boot_lines }}\"\n          boot_lines_after: \"{{ wanted_lines }}\"\n          commands: \"{{ config.commands | default([]) }}\"\n\"\"\"\n\nresult = lvi.run_ansible(\n    PLAYBOOK,\n    {\n        \"image_file\": \"flash:\" + inputs[\"image_file\"],\n        \"keep_fallback\": \"false\",\n    },\n    check=dry_run,\n    diff=True,\n    legacy_ssh=True,\n)\nif not result.ok:\n    lvi.fail(\"Set Boot Image: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# The results become globals named after this step, e.g. set_boot_image_running_image.\nlvi.set(**inputs, **{\"set_boot_image_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 2050,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "6a3616b4-5afb-54d5-b6ef-529f9e68b548",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Reload",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"12.1(22)EA13\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"c2950-i6k2l2q4-mz.121-22.EA13.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = inputs[\"dry_run\"].strip().lower() != \"false\"\n\n# cisco_ios_schedule_reload.yml, inline: no file to copy (the examples' ansible.cfg in scripts/ansible still applies).\nPLAYBOOK = r\"\"\"---\n# Schedule a reload (Cisco IOS / IOS-XE)\n#\n# Saves the configuration and schedules a reload in delay_minutes with\n# `reload in`, which returns at once, so the run finishes well before the\n# device goes down. Cancel it with cisco_ios_cancel_scheduled_reload.yml.\n- name: Schedule a reload\n  hosts: all\n  gather_facts: false\n  vars:\n    delay_minutes: \"10\"\n    reason: Scheduled by LogicVein\n  tasks:\n    - name: Check the platform and inputs\n      ansible.builtin.assert:\n        that:\n          - ansible_network_os.split('.')[-1] == 'ios'\n          - delay_minutes | int >= 1 and delay_minutes | int <= 1440\n        fail_msg: Needs a Cisco IOS or IOS-XE device, and delay_minutes of 1-1440\n        quiet: true\n\n    - name: Save the configuration\n      cisco.ios.ios_command:\n        commands: write memory\n      when: not ansible_check_mode\n\n    - name: Schedule the reload\n      cisco.ios.ios_command:\n        commands:\n          - command: reload in {{ delay_minutes | int }} reason {{ reason | regex_replace('[^\\w .-]', '') }}\n            prompt: '\\[confirm\\]'\n            answer: \"y\"\n      when: not ansible_check_mode\n\n    - name: Get the scheduled reload\n      cisco.ios.ios_command:\n        commands: show reload\n      register: show_reload\n\n    - name: Report\n      ansible.builtin.debug:\n        msg:\n          reload_scheduled: \"{{ show_reload.stdout[0] is search('Reload scheduled') }}\"\n          show_reload: \"{{ show_reload.stdout[0] }}\"\n\"\"\"\n\nresult = lvi.run_ansible(\n    PLAYBOOK,\n    {\n        \"delay_minutes\": \"1\",\n        \"reason\": \"OS change to \" + inputs[\"target_version\"],\n    },\n    check=dry_run,\n    diff=True,\n    legacy_ssh=True,\n)\nif not result.ok:\n    lvi.fail(\"Reload: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# The results become globals named after this step, e.g. reload_reload_scheduled.\nlvi.set(**inputs, **{\"reload_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 2350,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "c2d83bad-26b0-5a8b-9486-8a9ea89b8755",
+            "versionId": 900,
+            "type": "sleep",
+            "alias": "Wait for Reload",
+            "nodeConfig": {
+                "milliseconds": "480000"
+            },
+            "nodeProperties": {
+                "x": 2650,
+                "y": 200,
+                "data": {
+                    "name": "sleep",
+                    "config": {
+                        "milliseconds": {
+                            "type": "Long"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "next",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "prev"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "03e5c6bc-0241-5b47-b2b0-1a823ce85ddb",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Check New Version",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"12.1(22)EA13\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"c2950-i6k2l2q4-mz.121-22.EA13.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n\n# cisco_ios_verify_version.yml, inline: no file to copy (the examples' ansible.cfg in scripts/ansible still applies).\nPLAYBOOK = r\"\"\"---\n# Check the device runs the expected version (Cisco IOS / IOS-XE)\n#\n# Compares the version `show version` reports with target_version, e.g.\n# once a reload after an upgrade has finished. compliant means it matches.\n- name: Check the running version\n  hosts: all\n  gather_facts: false\n  vars:\n    target_version: 15.2(7)E10\n  tasks:\n    - name: Check the platform and inputs\n      ansible.builtin.assert:\n        that:\n          - ansible_network_os.split('.')[-1] == 'ios'\n          - target_version | length > 0\n        fail_msg: Needs a Cisco IOS or IOS-XE device, and target_version\n        quiet: true\n\n    - name: Get the version\n      cisco.ios.ios_command:\n        commands: show version\n      register: show\n\n    - name: Read the version and uptime\n      ansible.builtin.set_fact:\n        current_version: \"{{ show.stdout[0] | regex_findall('Version ([\\\\w.()]+)') | first | default('unknown') }}\"\n        uptime: \"{{ show.stdout[0] | regex_findall('uptime is (.+)') | first | default('') | trim }}\"\n\n    - name: Report\n      ansible.builtin.debug:\n        msg:\n          compliant: \"{{ current_version == target_version }}\"\n          violations: \"{{ [] if current_version == target_version else ['Running ' ~ current_version ~ ', not ' ~ target_version] }}\"\n          current_version: \"{{ current_version }}\"\n          target_version: \"{{ target_version }}\"\n          uptime: \"{{ uptime }}\"\n\"\"\"\n\nresult = lvi.run_ansible(\n    PLAYBOOK,\n    {\n        \"target_version\": inputs[\"target_version\"],\n    },\n    legacy_ssh=True,\n)\nif not result.ok:\n    lvi.fail(\"Check New Version: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# Stop the upgrade here unless the check passed.\nif str(report[\"compliant\"]).lower() != \"true\":\n    lvi.fail(\"Check New Version: \" + \"; \".join(str(v) for v in report[\"violations\"]))\n# The results become globals named after this step, e.g. check_new_version_compliant.\nlvi.set(**inputs, **{\"check_new_version_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 2950,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "4f33fd5c-97ff-5efc-a904-141a687632e1",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 3250,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "6dfd8ebc-d83a-5190-aee8-93b5084d2ba2",
+            "versionId": 900,
+            "fromNode": "528df8ef-b9ae-5e99-9f33-b150b818457b",
+            "fromHandle": "device",
+            "toNode": "d1c2b5fc-47a2-5e04-a3a2-80c40cf47a27",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "3723b08a-8c38-533a-b087-ac56b7c74f1e",
+            "versionId": 900,
+            "fromNode": "d1c2b5fc-47a2-5e04-a3a2-80c40cf47a27",
+            "fromHandle": "output",
+            "toNode": "e67f1013-f24d-56c1-81d3-77dd90219e4a",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "9b3f4265-2d95-5270-ac8c-9104bc9719b2",
+            "versionId": 900,
+            "fromNode": "e67f1013-f24d-56c1-81d3-77dd90219e4a",
+            "fromHandle": "output",
+            "toNode": "3f743342-8cdc-52fa-b13f-efd2f59e6943",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "a214fe58-d66f-5146-8ece-3766ed571a16",
+            "versionId": 900,
+            "fromNode": "3f743342-8cdc-52fa-b13f-efd2f59e6943",
+            "fromHandle": "matches",
+            "toNode": "899eda3e-cda4-5769-b7aa-dfdf43e69871",
+            "toHandle": "device"
+        },
+        {
+            "edgeId": "540afb99-6aa4-5cfc-9588-d25b4d2ae2a8",
+            "versionId": 900,
+            "fromNode": "899eda3e-cda4-5769-b7aa-dfdf43e69871",
+            "fromHandle": "output",
+            "toNode": "e1cba34d-4271-5c47-b177-edc5bcdbf308",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "6608694c-2b98-5e75-9e22-d3b1ab827483",
+            "versionId": 900,
+            "fromNode": "e1cba34d-4271-5c47-b177-edc5bcdbf308",
+            "fromHandle": "output",
+            "toNode": "0f6a1071-7067-5737-9de2-135936277e0d",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "7db3deed-fe0d-5223-b783-4dd756ad92e1",
+            "versionId": 900,
+            "fromNode": "0f6a1071-7067-5737-9de2-135936277e0d",
+            "fromHandle": "output",
+            "toNode": "6a3616b4-5afb-54d5-b6ef-529f9e68b548",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "7a1ba5ab-d4cd-53be-82d9-47561c4b0601",
+            "versionId": 900,
+            "fromNode": "6a3616b4-5afb-54d5-b6ef-529f9e68b548",
+            "fromHandle": "output",
+            "toNode": "c2d83bad-26b0-5a8b-9486-8a9ea89b8755",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "13978887-c34f-545e-b10d-7d605f7c84c3",
+            "versionId": 900,
+            "fromNode": "c2d83bad-26b0-5a8b-9486-8a9ea89b8755",
+            "fromHandle": "next",
+            "toNode": "03e5c6bc-0241-5b47-b2b0-1a823ce85ddb",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "4b040da0-f5b9-5ad2-b6e4-c6899e4a6ea6",
+            "versionId": 900,
+            "fromNode": "03e5c6bc-0241-5b47-b2b0-1a823ce85ddb",
+            "fromHandle": "output",
+            "toNode": "4f33fd5c-97ff-5efc-a904-141a687632e1",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

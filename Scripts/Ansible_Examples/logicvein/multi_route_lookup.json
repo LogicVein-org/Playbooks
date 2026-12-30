@@ -1,0 +1,230 @@
+{
+    "versionId": -2,
+    "visualScriptId": "e892c8b7-9b32-5f78-bff3-06e619595674",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Multi-vendor - Look up a route",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Look up the route to a destination (any supported platform)",
+    "nodes": [
+        {
+            "nodeId": "0040785d-7e38-505f-819f-d98ec4b2a9e4",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "destination": {
+                                "value": ""
+                            },
+                            "vrf": {
+                                "value": ""
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "cff4bc7c-92e3-5862-892a-1932c0ca7fd0",
+                            "name": "destination",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "46b5b695-f47c-541e-9c9e-b69146e42349",
+                            "name": "vrf",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "982d5ba0-3103-52ae-bee2-a19595c314df",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"multi_route_lookup.yml\",\n    {\n        \"destination\": lvi.get(\"destination\", default=\"\"),\n        \"vrf\": lvi.get(\"vrf\", default=\"\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "991f39ad-b616-5d15-a732-e2194d660a7a",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Look up the route to a destination (any supported platform)<br>Shows which route the device would use for destination (in vrf, if set): the matching prefix, protocol and next hop, from the platform's route lookup command.<br>Ansible playbook:<br>• multi_route_lookup.yml<br>Inputs:<br>• destination (required)<br>• vrf (required)<br>Returns:<br>• destination<br>• found<br>• next_hops<br>• output</span>",
+                "plainText": "Look up the route to a destination (any supported platform)\nShows which route the device would use for destination (in vrf, if set): the matching prefix, protocol and next hop, from the platform's route lookup command.\nAnsible playbook:\n• multi_route_lookup.yml\nInputs:\n• destination (required)\n• vrf (required)\nReturns:\n• destination\n• found\n• next_hops\n• output"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "6bdc30d0-ba65-5a80-b168-51669820c67b",
+            "versionId": 900,
+            "fromNode": "0040785d-7e38-505f-819f-d98ec4b2a9e4",
+            "fromHandle": "device",
+            "toNode": "982d5ba0-3103-52ae-bee2-a19595c314df",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

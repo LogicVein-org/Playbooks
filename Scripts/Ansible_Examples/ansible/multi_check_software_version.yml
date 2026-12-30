@@ -1,0 +1,56 @@
+---
+# Check the software version against a standard (any supported platform)
+#
+# Compares the running software version with expected_version (exact
+# match) or, if that is empty, with minimum_version (compared as versions,
+# so 17.9.4 is below 17.12.1). Use it to find devices that missed an
+# upgrade, or to verify one afterwards.
+- name: Check the software version
+  hosts: all
+  gather_facts: false
+  vars:
+    expected_version: ""
+    minimum_version: ""
+  tasks:
+    - name: Pick the command and pattern for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        version_rules:
+          ios: {command: show version, pattern: 'Version ([\w.()]+)'}
+          nxos: {command: show version, pattern: '(?:NXOS|system):\s+version (\S+)'}
+          eos: {command: show version, pattern: 'Software image version: (\S+)'}
+          asa: {command: show version, pattern: 'Software Version (\S+)'}
+          junos: {command: show version, pattern: '(?:Junos: |JUNOS Software Release \[)([\w.-]+)'}
+          routeros: {command: /system resource print, pattern: 'version: (\S+)'}
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - platform in version_rules
+          - (expected_version ~ minimum_version) | length > 0
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook, or neither expected_version nor minimum_version is set"
+        quiet: true
+
+    - name: Get the version
+      ansible.netcommon.cli_command:
+        command: "{{ version_rules[platform].command }}"
+      register: show
+
+    - name: Compare
+      ansible.builtin.set_fact:
+        running_version: "{{ show.stdout | regex_findall(version_rules[platform].pattern) | first | default('unknown') }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          running_version: "{{ running_version }}"
+      vars:
+        normalized: "{{ running_version | regex_replace('[()]', '.') | regex_replace('[^\\d.]+', '.') | regex_replace('\\.+', '.') | trim('.') }}"
+        minimum: "{{ minimum_version | regex_replace('[()]', '.') | regex_replace('[^\\d.]+', '.') | regex_replace('\\.+', '.') | trim('.') }}"
+        problems: >-
+          {{ (['Running ' ~ running_version ~ ', expected ' ~ expected_version]
+              if expected_version and running_version != expected_version else [])
+          + (['Running ' ~ running_version ~ ', below the minimum ' ~ minimum_version]
+              if not expected_version and minimum_version and normalized is version(minimum, '<') else []) }}

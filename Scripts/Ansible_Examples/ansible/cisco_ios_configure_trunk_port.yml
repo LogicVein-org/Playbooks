@@ -1,0 +1,51 @@
+---
+# Configure a trunk port (Cisco IOS / IOS-XE)
+#
+# Makes interface_name an 802.1Q trunk carrying exactly allowed_vlans (IOS
+# list syntax, e.g. "10,20,30-35") with native_vlan. Replacing the allowed
+# list can cut off VLANs the other end needs, so the current list is
+# returned for comparison; preview with dry_run first.
+- name: Configure a trunk port
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    allowed_vlans: ""
+    native_vlan: "1"
+    description: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+          - allowed_vlans is match('^\d+(-\d+)?(,\d+(-\d+)?)*$')
+          - native_vlan | int > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, interface_name, allowed_vlans (e.g. 10,20,30-35) and native_vlan
+        quiet: true
+
+    - name: Get the port
+      cisco.ios.ios_command:
+        commands: show interfaces {{ interface_name }} switchport
+      register: show
+      check_mode: false
+
+    - name: Configure the trunk
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines: >-
+          {{ (['description ' ~ description] if description else [])
+          + ['switchport mode trunk', 'switchport trunk native vlan ' ~ native_vlan | int,
+             'switchport trunk allowed vlan ' ~ allowed_vlans, 'no shutdown'] }}
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          mode_before: "{{ show.stdout[0] | regex_findall('Administrative Mode: (.+)') | first | default('') | trim }}"
+          allowed_vlans_before: >-
+            {{ show.stdout[0] | regex_findall('Trunking VLANs Enabled:\s*([\d,\s-]+|ALL)') | first | default('') | regex_replace('\s', '') }}
+          allowed_vlans_after: "{{ allowed_vlans }}"
+          commands: "{{ config.commands | default([]) }}"

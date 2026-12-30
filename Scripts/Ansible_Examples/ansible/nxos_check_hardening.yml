@@ -1,0 +1,52 @@
+---
+# Check an NX-OS switch against a hardening baseline (Cisco NX-OS)
+#
+# Checks for: no Telnet or Bash shell, password strength checking, remote
+# logging, NTP, a banner, no default SNMP communities, and an idle session
+# timeout. Each failed check is a violation; list check IDs in skip_checks
+# to leave them out.
+- name: Check the hardening baseline
+  hosts: all
+  gather_facts: false
+  vars:
+    skip_checks: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'nxos'
+        fail_msg: Needs a Cisco NX-OS device
+        quiet: true
+
+    - name: Get the running configuration
+      cisco.nxos.nxos_command:
+        commands: show running-config
+      register: show_run
+
+    - name: Define the checks
+      ansible.builtin.set_fact:
+        checks:
+          - {id: no-telnet, text: Telnet is off, pattern: '(?m)^feature telnet', present: false}
+          - {id: no-bash, text: the Bash shell is off, pattern: '(?m)^feature bash-shell', present: false}
+          - {id: password-strength, text: password strength checking is on, pattern: '(?m)^no password strength-check', present: false}
+          - {id: remote-logging, text: a syslog server is set, pattern: '(?m)^logging server', present: true}
+          - {id: ntp, text: an NTP server is set, pattern: '(?m)^ntp server', present: true}
+          - {id: banner, text: a MOTD banner is set, pattern: '(?m)^banner motd', present: true}
+          - {id: no-default-snmp, text: no public/private SNMP community, pattern: '(?m)^snmp-server community (public|private)\s', present: false}
+          - {id: session-timeout, text: VTY sessions time out, pattern: '(?m)^line vty\s*\n(\s+.*\n)*?\s+exec-timeout [1-9]', present: true}
+
+    - name: Run the checks
+      ansible.builtin.set_fact:
+        failed_checks: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- set skip = skip_checks.split(',') | map('trim') | list -%}
+          {%- for c in checks if c.id not in skip -%}
+          {%- if (show_run.stdout[0] is search(c.pattern)) != c.present -%}{%- set ns.rows = ns.rows + [c] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ failed_checks | length == 0 }}"
+          violations: "{{ failed_checks | map(attribute='id') | zip(failed_checks | map(attribute='text')) | map('join', ': expected ') | list }}"
+          failed_check_ids: "{{ failed_checks | map(attribute='id') | list }}"

@@ -1,0 +1,46 @@
+---
+# Set a login banner built from site details (Cisco IOS / IOS-XE)
+#
+# Builds the MOTD banner from a warning line and the site's address, as the
+# "Add Banner with variables" Playbooks do, and returns the street so the
+# LogicVein Playbook can also store it in a custom field.
+- name: Set a site banner
+  hosts: all
+  gather_facts: false
+  vars:
+    warning: UNAUTHORIZED ACCESS PROHIBITED
+    agency: INFORMATION TECHNOLOGY AGENCY
+    street: 202 N. Main St.
+    city: Los Angeles, CA
+    floor: 12th Floor
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Build the banner
+      ansible.builtin.set_fact:
+        banner_lines: >-
+          {{ ['*' * 51, ''] + ([warning, agency, street, city, floor] | map('trim') | reject('equalto', '') | list)
+          + ['', '*' * 51] }}
+
+    - name: Set the banner
+      cisco.ios.ios_banner:
+        banner: motd
+        text: "{{ banner_lines | join('\n') }}"
+        state: present
+      register: banner
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: banner is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          banner_lines: "{{ banner_lines }}"
+          street: "{{ street }}"
+          commands: "{{ banner.commands | default([]) }}"

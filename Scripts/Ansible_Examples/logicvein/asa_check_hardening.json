@@ -1,0 +1,355 @@
+{
+    "versionId": -2,
+    "visualScriptId": "7e64ba25-b0fc-59ed-8d90-6765de8a3c07",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - ASA - Check the hardening baseline",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Check an ASA against a hardening baseline (Cisco ASA)",
+    "nodes": [
+        {
+            "nodeId": "9a474e1a-b789-5b68-a1fe-a85e3f3bc449",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "skip_checks": {
+                                "value": ""
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "7d785a2a-3ebe-53af-b56b-8dae258c9ae5",
+                            "name": "skip_checks",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "33416efe-7031-5b83-b3f7-d065039eba62",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"asa_check_hardening.yml\",\n    {\n        \"skip_checks\": lvi.get(\"skip_checks\", default=\"\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "130f15a8-67fa-565b-91fe-490de1fdc790",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Check an ASA against a hardening baseline (Cisco ASA)<br>Checks for: no Telnet management, SSH version 2 with a short timeout, AAA for SSH, logging on with a remote host, NTP, a banner, and no ASDM/HTTP access from any address. Each failed check is a violation; list check IDs in skip_checks to leave them out.<br>Ansible playbook:<br>• asa_check_hardening.yml<br>Inputs:<br>• skip_checks (required)<br>Returns:<br>• compliant<br>• violations<br>• failed_check_ids<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Check an ASA against a hardening baseline (Cisco ASA)\nChecks for: no Telnet management, SSH version 2 with a short timeout, AAA for SSH, logging on with a remote host, NTP, a banner, and no ASDM/HTTP access from any address. Each failed check is a violation; list check IDs in skip_checks to leave them out.\nAnsible playbook:\n• asa_check_hardening.yml\nInputs:\n• skip_checks (required)\nReturns:\n• compliant\n• violations\n• failed_check_ids\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "3c330bd7-0c7b-54b6-85c2-7e2dac3a1b98",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "2367902d-1090-5a2e-a8c4-fcc8222818ee",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Check the hardening baseline: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "65e244ec-d6ff-58a1-926c-cf7832ee3354",
+            "versionId": 900,
+            "fromNode": "9a474e1a-b789-5b68-a1fe-a85e3f3bc449",
+            "fromHandle": "device",
+            "toNode": "33416efe-7031-5b83-b3f7-d065039eba62",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "52d7c4ad-30ab-51f2-b5a8-54c547b45810",
+            "versionId": 900,
+            "fromNode": "33416efe-7031-5b83-b3f7-d065039eba62",
+            "fromHandle": "output",
+            "toNode": "3c330bd7-0c7b-54b6-85c2-7e2dac3a1b98",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "97ce922f-4caa-53d8-a3b5-c1d1ec41831c",
+            "versionId": 900,
+            "fromNode": "3c330bd7-0c7b-54b6-85c2-7e2dac3a1b98",
+            "fromHandle": "matches",
+            "toNode": "2367902d-1090-5a2e-a8c4-fcc8222818ee",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

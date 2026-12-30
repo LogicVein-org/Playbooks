@@ -1,0 +1,368 @@
+{
+    "versionId": -2,
+    "visualScriptId": "5e7b87ff-81fa-5d2e-ba4d-88fdf127e946",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Verify an image's MD5 checksum",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Verify an OS image's MD5 checksum (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "bccddb3c-e6f5-54ed-84ea-1ad8cb1f2a82",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "image_file": {
+                                "value": "flash:cat9k_iosxe.17.12.04.SPA.bin"
+                            },
+                            "expected_md5": {
+                                "value": ""
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "ad3cfa8b-c2d4-5d98-b4cd-afad9f8b3244",
+                            "name": "image_file",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "flash:cat9k_iosxe.17.12.04.SPA.bin",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "79d23eb9-09d3-5c87-bc68-3e5bfd6caff0",
+                            "name": "expected_md5",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "e39f87fc-21cf-5d65-88f6-359141dba8dd",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_verify_image_md5.yml\",\n    {\n        \"image_file\": lvi.get(\"image_file\", default=\"flash:cat9k_iosxe.17.12.04.SPA.bin\"),\n        \"expected_md5\": lvi.get(\"expected_md5\", default=\"\"),\n    },\n    timeout=110,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "72e92613-46a5-5679-93d7-ae4a37dabd81",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Verify an OS image's MD5 checksum (Cisco IOS / IOS-XE)<br>Runs `verify /md5` on image_file and compares the result with expected_md5 (from the vendor's download page). Hashing a large image takes a while, so this task allows 80 s; run it with a longer run_ansible() timeout (the LogicVein Playbook uses 110 s).<br>Ansible playbook:<br>• cisco_ios_verify_image_md5.yml<br>Inputs:<br>• image_file<br>• expected_md5 (required)<br>Returns:<br>• compliant<br>• violations<br>• image_file<br>• actual_md5<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Verify an OS image's MD5 checksum (Cisco IOS / IOS-XE)\nRuns `verify /md5` on image_file and compares the result with expected_md5 (from the vendor's download page). Hashing a large image takes a while, so this task allows 80 s; run it with a longer run_ansible() timeout (the LogicVein Playbook uses 110 s).\nAnsible playbook:\n• cisco_ios_verify_image_md5.yml\nInputs:\n• image_file\n• expected_md5 (required)\nReturns:\n• compliant\n• violations\n• image_file\n• actual_md5\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d2aa5348-12c8-5edf-a541-737c7d0f80b9",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "5941222c-c0c9-501a-8230-a2d7c54b18d4",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Verify an image's MD5 checksum: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "a8f32c3e-159f-5a10-ae39-4993d6bab023",
+            "versionId": 900,
+            "fromNode": "bccddb3c-e6f5-54ed-84ea-1ad8cb1f2a82",
+            "fromHandle": "device",
+            "toNode": "e39f87fc-21cf-5d65-88f6-359141dba8dd",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "6d9a2dfc-be77-5334-928f-2a3bb63f3244",
+            "versionId": 900,
+            "fromNode": "e39f87fc-21cf-5d65-88f6-359141dba8dd",
+            "fromHandle": "output",
+            "toNode": "d2aa5348-12c8-5edf-a541-737c7d0f80b9",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "df61a821-6199-59a7-a37e-f1d4a3d33dad",
+            "versionId": 900,
+            "fromNode": "d2aa5348-12c8-5edf-a541-737c7d0f80b9",
+            "fromHandle": "matches",
+            "toNode": "5941222c-c0c9-501a-8230-a2d7c54b18d4",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

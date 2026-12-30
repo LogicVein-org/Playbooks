@@ -1,0 +1,58 @@
+---
+# Shut an interface down and keep it down (Cisco IOS / IOS-XE)
+#
+# Shuts interface_name down, saves the configuration, and confirms it is
+# administratively down. It refuses the interface that holds the address
+# Ansible connects to.
+- name: Shut an interface down
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and interface_name (e.g. GigabitEthernet1/0/10)
+        quiet: true
+
+    - name: Get the interface
+      cisco.ios.ios_command:
+        commands:
+          - show ip interface brief
+          - show interfaces {{ interface_name }}
+      register: before
+      check_mode: false
+
+    - name: Refuse the management interface
+      ansible.builtin.assert:
+        that: >-
+          not (before.stdout[0] | regex_findall('(?m)^(\S+)\s+' ~ (ansible_host | regex_escape) ~ '\s')
+          | map('lower') | select('equalto', interface_name | lower) | list)
+        fail_msg: "{{ interface_name }} has {{ ansible_host }}, the address Ansible connects to"
+        quiet: true
+
+    - name: Shut the interface down
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - shutdown
+        save_when: changed
+      register: config
+
+    - name: Confirm the interface is down
+      cisco.ios.ios_command:
+        commands: show interfaces {{ interface_name }}
+        wait_for: result[0] contains administratively down
+      register: after
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          state_before: "{{ before.stdout[1].splitlines() | first }}"
+          state_after: "{{ (after.stdout | default(['(check mode)']))[0].splitlines() | first }}"
+          commands: "{{ config.commands | default([]) }}"

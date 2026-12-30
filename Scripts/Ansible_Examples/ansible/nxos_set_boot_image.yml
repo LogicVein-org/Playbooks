@@ -1,0 +1,50 @@
+---
+# Set the NX-OS boot image (Cisco NX-OS)
+#
+# Points `boot nxos` at image_file, which must already be in bootflash, and
+# saves the configuration; the switch boots it at the next reload. For a
+# disruptive upgrade with compatibility checks, prefer `install all`.
+- name: Set the NX-OS boot image
+  hosts: all
+  gather_facts: false
+  vars:
+    image_file: bootflash:nxos.9.3.16.bin
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'nxos'
+          - image_file is match('^bootflash:/?\S+$')
+        fail_msg: Needs a Cisco NX-OS device, and image_file (e.g. bootflash:nxos.9.3.16.bin)
+        quiet: true
+
+    - name: Get the boot variables and the image
+      cisco.nxos.nxos_command:
+        commands:
+          - show boot
+          - dir {{ image_file }}
+      register: show
+      check_mode: false
+
+    - name: Refuse a missing image
+      ansible.builtin.assert:
+        # A listing line ending in the file name: an error message can name the file too.
+        that: show.stdout[1] is search('\s' ~ (image_file.split(':')[-1].split('/')[-1] | regex_escape) ~ '\s*$', multiline=true)
+        fail_msg: "{{ image_file }} isn't in bootflash"
+        quiet: true
+
+    - name: Set the boot image
+      cisco.nxos.nxos_config:
+        lines:
+          - boot nxos {{ image_file }}
+        save_when: changed
+      register: config
+      vars:
+        ansible_command_timeout: 100  # `boot nxos` validates the image first
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          image_file: "{{ image_file }}"
+          boot_before: "{{ show.stdout[0] | regex_findall('NXOS variable = (\\S+)') | first | default('') }}"
+          commands: "{{ config.commands | default([]) }}"

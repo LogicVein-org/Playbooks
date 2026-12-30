@@ -1,0 +1,49 @@
+---
+# Remove inactive install packages from flash (Cisco IOS-XE, INSTALL mode)
+#
+# Frees flash after an upgrade with `install remove inactive`. With dry_run
+# (check mode) it lists the inactive packages instead. Removing can take a
+# minute, so this task allows 80 s; run it with a longer run_ansible()
+# timeout (the LogicVein Playbook uses 110 s).
+- name: Remove inactive packages
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS-XE device
+        quiet: true
+
+    - name: List the inactive packages
+      cisco.ios.ios_command:
+        commands:
+          - show install inactive
+          - "dir flash: | include bytes"
+      register: before
+      check_mode: false
+
+    - name: Remove them
+      cisco.ios.ios_command:
+        commands:
+          - command: install remove inactive
+            prompt: '\[y/n\]'
+            answer: "y"
+      register: remove
+      vars:
+        ansible_command_timeout: 80
+      when: not ansible_check_mode
+
+    - name: Get the free space
+      cisco.ios.ios_command:
+        commands: "dir flash: | include bytes"
+      register: after
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          inactive_packages: "{{ before.stdout[0] | regex_findall('(\\S+\\.pkg)') | unique }}"
+          free_bytes_before: "{{ before.stdout[1] | regex_findall('(\\d+) bytes free') | first | default('') }}"
+          free_bytes_after: "{{ (after.stdout | default(['']))[0] | regex_findall('(\\d+) bytes free') | first | default('') }}"
+          output: "{{ (remove.stdout | default(['(check mode)']))[0] }}"

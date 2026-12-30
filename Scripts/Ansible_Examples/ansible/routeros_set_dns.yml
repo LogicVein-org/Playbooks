@@ -1,0 +1,46 @@
+---
+# Set the DNS servers (MikroTik RouterOS)
+#
+# Sets the router's DNS servers (comma-separated), if they differ, and
+# whether it answers DNS queries from clients (allow_remote_requests).
+- name: Set DNS
+  hosts: all
+  gather_facts: false
+  vars:
+    dns_servers: 10.50.10.53,10.50.11.53
+    allow_remote_requests: "false"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'routeros'
+          - dns_servers is match('^[\w.:-]+(,[\w.:-]+)*$')
+        fail_msg: Needs a MikroTik RouterOS device, and dns_servers (comma-separated, no spaces)
+        quiet: true
+
+    - name: Get DNS
+      community.routeros.command:
+        commands: /ip dns print
+      register: before
+      check_mode: false
+
+    - name: Work out whether it needs changing
+      ansible.builtin.set_fact:
+        current_servers: "{{ before.stdout[0] | regex_findall('(?m)^\\s*servers: (\\S*)') | first | default('') }}"
+        current_remote: "{{ before.stdout[0] is search('allow-remote-requests: yes') }}"
+
+    - name: Set DNS
+      community.routeros.command:
+        commands: >-
+          /ip dns set servers={{ dns_servers }}
+          allow-remote-requests={{ 'yes' if allow_remote_requests | bool else 'no' }}
+      when: >-
+        not ansible_check_mode and
+        (current_servers != dns_servers or current_remote != allow_remote_requests | bool)
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          servers_before: "{{ current_servers }}"
+          servers_after: "{{ dns_servers }}"
+          changed: "{{ current_servers != dns_servers or current_remote != allow_remote_requests | bool }}"

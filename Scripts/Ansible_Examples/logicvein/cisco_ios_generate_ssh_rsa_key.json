@@ -1,0 +1,322 @@
+{
+    "versionId": -2,
+    "visualScriptId": "b710e05d-1da5-5c59-8f12-47170a41be56",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Generate the SSH RSA key",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Generate the SSH RSA key (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "9a47415e-099c-5de2-b12a-263d6904e542",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "key_size": {
+                                "value": "2048"
+                            },
+                            "replace_existing": {
+                                "value": "false"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "caf3be9e-0162-53cc-ab92-4a119294fc41",
+                            "name": "key_size",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "2048",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "f1b95903-6ca9-52cd-93a0-982a159ea3ba",
+                            "name": "replace_existing",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "false",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "60f3db6e-2a38-56f9-b9a4-3d1b70e42274",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "c12ecc7d-f401-5033-a6a9-adc3b355857e",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_generate_ssh_rsa_key.yml\",\n    {\n        \"key_size\": lvi.get(\"key_size\", default=\"2048\"),\n        \"replace_existing\": lvi.get(\"replace_existing\", default=\"false\"),\n    },\n    check=dry_run,\n    diff=True,\n    timeout=110,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "9e37d196-4802-5581-90c4-d9196e7c2efb",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Generate the SSH RSA key (Cisco IOS / IOS-XE)<br>Checks that an IP domain name is set (IOS needs one to name the key) and that key_size is 2048-4096, then generates the RSA key and turns on SSH version 2. An existing key is kept unless replace_existing=true.<br>Replacing the key changes the device's SSH host key: update the sandbox's known_hosts before the next run, or Ansible refuses to connect. Large keys take a while to generate on older hardware.<br>Ansible playbook:<br>• cisco_ios_generate_ssh_rsa_key.yml<br>Inputs:<br>• key_size<br>• replace_existing<br>• dry_run (true by default)<br>Returns:<br>• domain_name<br>• had_key<br>• key_bits_before<br>• key_generated<br>• key_size</span>",
+                "plainText": "Generate the SSH RSA key (Cisco IOS / IOS-XE)\nChecks that an IP domain name is set (IOS needs one to name the key) and that key_size is 2048-4096, then generates the RSA key and turns on SSH version 2. An existing key is kept unless replace_existing=true.\nReplacing the key changes the device's SSH host key: update the sandbox's known_hosts before the next run, or Ansible refuses to connect. Large keys take a while to generate on older hardware.\nAnsible playbook:\n• cisco_ios_generate_ssh_rsa_key.yml\nInputs:\n• key_size\n• replace_existing\n• dry_run (true by default)\nReturns:\n• domain_name\n• had_key\n• key_bits_before\n• key_generated\n• key_size"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "fae92261-0f49-593a-a9da-efb8f2bd98cc",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "573c7c37-6bf1-5e1f-bf21-0f56580769e8",
+            "versionId": 900,
+            "fromNode": "9a47415e-099c-5de2-b12a-263d6904e542",
+            "fromHandle": "device",
+            "toNode": "c12ecc7d-f401-5033-a6a9-adc3b355857e",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "6362bec8-ff7f-59e7-9ab6-2215f85dbfe8",
+            "versionId": 900,
+            "fromNode": "c12ecc7d-f401-5033-a6a9-adc3b355857e",
+            "fromHandle": "output",
+            "toNode": "fae92261-0f49-593a-a9da-efb8f2bd98cc",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

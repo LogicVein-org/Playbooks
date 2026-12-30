@@ -1,0 +1,880 @@
+{
+    "versionId": -2,
+    "visualScriptId": "ea8f4223-457d-5caa-a392-22ecab7cacaa",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Complete IOS-XE upgrade (INSTALL mode)",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Upgrade a Cisco IOS-XE switch in INSTALL mode (such as a Catalyst 9000), from pre-check to new version.",
+    "nodes": [
+        {
+            "nodeId": "ffe52d14-86f1-5d01-a6a8-bcec683fd350",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "target_version": {
+                                "value": "17.12.04"
+                            },
+                            "image_file": {
+                                "value": "cat9k_iosxe.17.12.04.SPA.bin"
+                            },
+                            "expected_md5": {
+                                "value": ""
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "13ed8a4a-085a-5a08-8fe5-a14eb1c65a37",
+                            "name": "target_version",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "17.12.04",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "9aa84498-2506-5e90-875b-bed2d293d9eb",
+                            "name": "image_file",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "cat9k_iosxe.17.12.04.SPA.bin",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "01f33d5c-aefd-5efb-b10c-0d8107e1b802",
+                            "name": "expected_md5",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "5a6efc53-7e46-5932-b5b8-0b8e47954e9d",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "4186ee38-bdf8-572f-9d71-d64ebd455136",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Upgrade a Cisco IOS-XE switch in INSTALL mode (such as a Catalyst 9000), from pre-check to new version.<br>Steps:<br>• Pre-check: cisco_ios_xe_upgrade_precheck.yml<br>• OS Image: File Upload node to flash:{image_file} (pick the image in it)<br>• Verify MD5: cisco_ios_verify_image_md5.yml<br>• Install: cisco_ios_xe_install_image.yml<br>• Wait for Reload: 15 minutes (Sleep node)<br>• Check New Version: cisco_ios_verify_version.yml<br>• Remove Old Packages: cisco_ios_install_remove_inactive.yml<br>Needs:<br>• SCRIPT_TIMEOUT 30m or more on the sandbox container, for Install<br>• WORKSPACE_TIMEOUT 2h or more (default 60m), for the whole run<br>Inputs:<br>• target_version<br>• image_file<br>• expected_md5 (required)<br>• dry_run (true by default): runs the checks and the upload, previews Install, stops before the wait<br>A failed step stops the Playbook. Results are globals named after each step (e.g. verify_md5_actual_md5).</span>",
+                "plainText": "Upgrade a Cisco IOS-XE switch in INSTALL mode (such as a Catalyst 9000), from pre-check to new version.\nSteps:\n• Pre-check: cisco_ios_xe_upgrade_precheck.yml\n• OS Image: File Upload node to flash:{image_file} (pick the image in it)\n• Verify MD5: cisco_ios_verify_image_md5.yml\n• Install: cisco_ios_xe_install_image.yml\n• Wait for Reload: 15 minutes (Sleep node)\n• Check New Version: cisco_ios_verify_version.yml\n• Remove Old Packages: cisco_ios_install_remove_inactive.yml\nNeeds:\n• SCRIPT_TIMEOUT 30m or more on the sandbox container, for Install\n• WORKSPACE_TIMEOUT 2h or more (default 60m), for the whole run\nInputs:\n• target_version\n• image_file\n• expected_md5 (required)\n• dry_run (true by default): runs the checks and the upload, previews Install, stops before the wait\nA failed step stops the Playbook. Results are globals named after each step (e.g. verify_md5_actual_md5)."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 380,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "84cca490-c092-5353-9238-6b9a98afa807",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Pre-check",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"17.12.04\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"cat9k_iosxe.17.12.04.SPA.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n# Before anything is uploaded: the inputs with no default must be set.\nmissing = [name for name in [\"expected_md5\"] if not inputs[name].strip()]\nif missing:\n    lvi.fail(\"Pre-check: set \" + \", \".join(missing) + \" in the Device Search node\")\n\nresult = lvi.run_ansible(\n    \"cisco_ios_xe_upgrade_precheck.yml\",\n    {\n        \"target_version\": inputs[\"target_version\"],\n        \"image_file\": inputs[\"image_file\"],\n        \"check_image\": \"false\",\n        \"min_free_mb\": \"3000\",\n    },\n)\nif not result.ok:\n    lvi.fail(\"Pre-check: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# Stop the upgrade here unless the check passed.\nif str(report[\"compliant\"]).lower() != \"true\":\n    lvi.fail(\"Pre-check: \" + \"; \".join(str(v) for v in report[\"violations\"]))\n# The results become globals named after this step, e.g. pre_check_compliant.\nlvi.set(**inputs, **{\"pre_check_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "a681901e-1e33-5253-b9ae-d1f186b2913d",
+            "versionId": 900,
+            "type": "upload_file",
+            "alias": "OS Image",
+            "nodeConfig": {
+                "source": "",
+                "destination": "flash:{image_file}",
+                "transferType": "SCP",
+                "responseTimeout": 60
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "upload_file",
+                    "config": {
+                        "block": {
+                            "type": "FileTransferBlock"
+                        },
+                        "copyCommand": {
+                            "type": "CommandBlock"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "job_results",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "job_errors",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "29a6ecaa-8d43-5159-ba87-879727b1b60b",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Verify MD5",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"17.12.04\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"cat9k_iosxe.17.12.04.SPA.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n\nresult = lvi.run_ansible(\n    \"cisco_ios_verify_image_md5.yml\",\n    {\n        \"image_file\": \"flash:\" + inputs[\"image_file\"],\n        \"expected_md5\": inputs[\"expected_md5\"],\n    },\n    timeout=110,\n)\nif not result.ok:\n    lvi.fail(\"Verify MD5: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# Stop the upgrade here unless the check passed.\nif str(report[\"compliant\"]).lower() != \"true\":\n    lvi.fail(\"Verify MD5: \" + \"; \".join(str(v) for v in report[\"violations\"]))\n# The results become globals named after this step, e.g. verify_md5_compliant.\nlvi.set(**inputs, **{\"verify_md5_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "bd434f29-1e43-51ae-a66e-664941047982",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Install",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"17.12.04\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"cat9k_iosxe.17.12.04.SPA.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = inputs[\"dry_run\"].strip().lower() != \"false\"\n# Needs the sandbox's SCRIPT_TIMEOUT set to 30m or more (120s by default).\n\nresult = lvi.run_ansible(\n    \"cisco_ios_xe_install_image.yml\",\n    {\n        \"image_file\": \"flash:\" + inputs[\"image_file\"],\n    },\n    check=dry_run,\n    diff=True,\n    timeout=1500,\n)\nif not result.ok:\n    lvi.fail(\"Install: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# The results become globals named after this step, e.g. install_image_file.\nlvi.set(**inputs, **{\"install_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 1450,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "cdb2f598-3209-53bd-8fe0-863e9efe3db0",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not a Dry Run?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{dry_run}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 1750,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "767749a3-ccde-5068-bf02-858a38b2beba",
+            "versionId": 900,
+            "type": "sleep",
+            "alias": "Wait for Reload",
+            "nodeConfig": {
+                "milliseconds": "900000"
+            },
+            "nodeProperties": {
+                "x": 2050,
+                "y": 200,
+                "data": {
+                    "name": "sleep",
+                    "config": {
+                        "milliseconds": {
+                            "type": "Long"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "next",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "prev"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "645fc22e-b265-5ca4-aa55-20c543da3400",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Check New Version",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"17.12.04\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"cat9k_iosxe.17.12.04.SPA.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n\nresult = lvi.run_ansible(\n    \"cisco_ios_verify_version.yml\",\n    {\n        \"target_version\": inputs[\"target_version\"],\n    },\n)\nif not result.ok:\n    lvi.fail(\"Check New Version: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# Stop the upgrade here unless the check passed.\nif str(report[\"compliant\"]).lower() != \"true\":\n    lvi.fail(\"Check New Version: \" + \"; \".join(str(v) for v in report[\"violations\"]))\n# The results become globals named after this step, e.g. check_new_version_compliant.\nlvi.set(**inputs, **{\"check_new_version_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 2350,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "cc510e27-d75f-56f2-a08e-da027aa2bda2",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Remove Old Packages",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# The Device Search node's values, passed on to the next steps.\ninputs = {\n    \"target_version\": str(lvi.get(\"target_version\", default=\"17.12.04\")),\n    \"image_file\": str(lvi.get(\"image_file\", default=\"cat9k_iosxe.17.12.04.SPA.bin\")),\n    \"expected_md5\": str(lvi.get(\"expected_md5\", default=\"\")),\n    \"dry_run\": str(lvi.get(\"dry_run\", default=\"true\")),\n}\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = inputs[\"dry_run\"].strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_install_remove_inactive.yml\",\n    check=dry_run,\n    diff=True,\n    timeout=110,\n)\nif not result.ok:\n    lvi.fail(\"Remove Old Packages: \" + result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\n# The results become globals named after this step, e.g. remove_old_packages_inactive_packages.\nlvi.set(**inputs, **{\"remove_old_packages_\" + name: value for name, value in report.items()}, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 2650,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "a0742196-f872-5555-9893-988660cf19f8",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 2950,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "d0f08071-fff8-584a-ab5a-a12ca0debd8e",
+            "versionId": 900,
+            "fromNode": "ffe52d14-86f1-5d01-a6a8-bcec683fd350",
+            "fromHandle": "device",
+            "toNode": "84cca490-c092-5353-9238-6b9a98afa807",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "8fcbfda5-5bba-53bb-a2f5-a2b03d11d10f",
+            "versionId": 900,
+            "fromNode": "84cca490-c092-5353-9238-6b9a98afa807",
+            "fromHandle": "output",
+            "toNode": "a681901e-1e33-5253-b9ae-d1f186b2913d",
+            "toHandle": "device"
+        },
+        {
+            "edgeId": "013e6cac-1610-5331-9056-c2ee5f64b0ea",
+            "versionId": 900,
+            "fromNode": "a681901e-1e33-5253-b9ae-d1f186b2913d",
+            "fromHandle": "output",
+            "toNode": "29a6ecaa-8d43-5159-ba87-879727b1b60b",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "b8bd7372-f97f-522d-a29e-6380f6e71078",
+            "versionId": 900,
+            "fromNode": "29a6ecaa-8d43-5159-ba87-879727b1b60b",
+            "fromHandle": "output",
+            "toNode": "bd434f29-1e43-51ae-a66e-664941047982",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "40b82b6d-f27b-53d8-9235-ecb244caa8df",
+            "versionId": 900,
+            "fromNode": "bd434f29-1e43-51ae-a66e-664941047982",
+            "fromHandle": "output",
+            "toNode": "cdb2f598-3209-53bd-8fe0-863e9efe3db0",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "2f5acb8a-2578-5f98-836a-f29a29597bbf",
+            "versionId": 900,
+            "fromNode": "cdb2f598-3209-53bd-8fe0-863e9efe3db0",
+            "fromHandle": "matches",
+            "toNode": "767749a3-ccde-5068-bf02-858a38b2beba",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "1e8fcdbb-5293-5341-8bff-41c7cd6de4e0",
+            "versionId": 900,
+            "fromNode": "767749a3-ccde-5068-bf02-858a38b2beba",
+            "fromHandle": "next",
+            "toNode": "645fc22e-b265-5ca4-aa55-20c543da3400",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "61948e78-33e3-5463-b835-40607312a18e",
+            "versionId": 900,
+            "fromNode": "645fc22e-b265-5ca4-aa55-20c543da3400",
+            "fromHandle": "output",
+            "toNode": "cc510e27-d75f-56f2-a08e-da027aa2bda2",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "90ab884b-a284-5f2b-a07b-269d5217540e",
+            "versionId": 900,
+            "fromNode": "cc510e27-d75f-56f2-a08e-da027aa2bda2",
+            "fromHandle": "output",
+            "toNode": "a0742196-f872-5555-9893-988660cf19f8",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

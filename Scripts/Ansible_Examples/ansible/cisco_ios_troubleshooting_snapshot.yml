@@ -1,0 +1,43 @@
+---
+# Collect a troubleshooting snapshot (Cisco IOS / IOS-XE)
+#
+# Runs a set of show commands and returns each one's output, a quick
+# alternative to `show tech-support`, which can take longer than the
+# sandbox's script timeout. A command that fails is reported, not fatal.
+# Only `show` commands are accepted.
+- name: Collect a troubleshooting snapshot
+  hosts: all
+  gather_facts: false
+  vars:
+    show_commands: >-
+      show version,show inventory,show processes cpu sorted 5sec | exclude 0.00%,
+      show ip interface brief,show interfaces counters errors,show logging | include %
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - command_list | length > 0
+          - command_list | reject('match', 'show ') | list | length == 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and show_commands (comma-separated show commands only)
+        quiet: true
+      vars:
+        command_list: "{{ show_commands.split(',') | map('trim') | reject('equalto', '') | list }}"
+
+    - name: Run each command
+      cisco.ios.ios_command:
+        commands: "{{ item }}"
+      loop: "{{ show_commands.split(',') | map('trim') | reject('equalto', '') | list }}"
+      register: run
+      failed_when: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          snapshot: >-
+            {%- set ns = namespace(d={}) -%}
+            {%- for r in run.results -%}
+            {%- set ns.d = ns.d | combine({r.item: r.stdout[0] if r.stdout is defined else 'ERROR: ' ~ r.msg}) -%}
+            {%- endfor -%}
+            {{ ns.d }}
+          failed_commands: "{{ run.results | rejectattr('stdout', 'defined') | map(attribute='item') | list }}"

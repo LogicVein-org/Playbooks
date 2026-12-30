@@ -1,0 +1,36 @@
+---
+# Report ASA load: connections, translations, CPU and memory (Cisco ASA)
+#
+# Returns the current and peak connection and NAT translation counts, CPU
+# use over 5 s / 1 min / 5 min, and free memory, to spot a firewall near
+# its limits.
+- name: Report resource usage
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'asa'
+        fail_msg: Needs a Cisco ASA
+        quiet: true
+
+    - name: Get the counters
+      cisco.asa.asa_command:
+        commands:
+          - show conn count
+          - show xlate count
+          - show cpu usage
+          - show memory
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          connections: "{{ show.stdout[0] | regex_findall('(\\d+) in use') | first | default('') }}"
+          connections_peak: "{{ show.stdout[0] | regex_findall('(\\d+) most used') | first | default('') }}"
+          translations: "{{ show.stdout[1] | regex_findall('(\\d+) in use') | first | default('') }}"
+          translations_peak: "{{ show.stdout[1] | regex_findall('(\\d+) most used') | first | default('') }}"
+          cpu_5s_percent: "{{ show.stdout[2] | regex_findall('5 seconds = (\\d+)%') | first | default('') }}"
+          cpu_1m_percent: "{{ show.stdout[2] | regex_findall('1 minute: (\\d+)%') | first | default('') }}"
+          cpu_5m_percent: "{{ show.stdout[2] | regex_findall('5 minutes: (\\d+)%') | first | default('') }}"
+          memory_free_percent: "{{ show.stdout[3] | regex_findall('Free memory:\\s+\\d+ bytes \\(\\s*(\\d+)%') | first | default('') }}"

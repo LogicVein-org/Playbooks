@@ -1,0 +1,80 @@
+---
+# Ping destinations from the device (any supported platform)
+#
+# Pings each address in destinations (comma-separated) from the device
+# itself, optionally from source and in vrf, and reports the success rate.
+# A destination below min_success_percent is a violation: "can this branch
+# still reach the data center and the internet?"
+- name: Ping from the device
+  hosts: all
+  gather_facts: false
+  vars:
+    destinations: 10.50.10.1,8.8.8.8
+    count: "5"
+    source: ""
+    vrf: ""
+    min_success_percent: "80"
+  tasks:
+    - name: Pick the command and pattern for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        ping_rules:
+          ios: {command: 'ping {vrf}{dest} repeat {count}{source}', vrf: 'vrf {} ', source: ' source {}', success: 'Success rate is (\d+) percent'}
+          nxos: {command: 'ping {dest} count {count}{vrf}{source}', vrf: ' vrf {}', source: ' source {}', loss: '([\d.]+)% packet loss'}
+          eos: {command: 'ping {vrf}{dest} repeat {count}{source}', vrf: 'vrf {} ', source: ' source {}', loss: '([\d.]+)% packet loss'}
+          asa: {command: 'ping {dest} repeat {count}', vrf: '', source: '', success: 'Success rate is (\d+) percent'}
+          junos: {command: 'ping {dest} count {count} rapid{vrf}{source}', vrf: ' routing-instance {}', source: ' source {}',
+                  loss: '([\d.]+)% packet loss'}
+          routeros: {command: '/ping {dest} count={count}{vrf}{source}', vrf: ' vrf={}', source: ' src-address={}',
+                     loss: 'packet-loss=(\d+)%'}
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - platform in ping_rules
+          - dest_list | length > 0
+          - dest_list | reject('match', '^[\w.:-]+$') | list | length == 0
+          - count | int >= 1 and count | int <= 20
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook, or destinations/count are invalid (count 1-20)"
+        quiet: true
+      vars:
+        dest_list: "{{ destinations.split(',') | map('trim') | reject('equalto', '') | list }}"
+
+    - name: Ping each destination
+      ansible.netcommon.cli_command:
+        command: >-
+          {{ rule.command | replace('{dest}', item) | replace('{count}', count | int | string)
+          | replace('{vrf}', rule.vrf | replace('{}', vrf) if vrf and rule.vrf else '')
+          | replace('{source}', rule.source | replace('{}', source) if source and rule.source else '') }}
+      loop: "{{ destinations.split(',') | map('trim') | reject('equalto', '') | list }}"
+      register: pings
+      failed_when: false
+      vars:
+        rule: "{{ ping_rules[platform] }}"
+        ansible_command_timeout: 40
+
+    - name: Work out each success rate
+      ansible.builtin.set_fact:
+        results: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- set rule = ping_rules[platform] -%}
+          {%- for r in pings.results -%}
+          {%- set out = r.stdout | default('') -%}
+          {%- if rule.success is defined -%}
+          {%- set rate = out | regex_findall(rule.success) | map('float') | first | default(0) -%}
+          {%- else -%}
+          {%- set rate = 100 - (out | regex_findall(rule.loss) | map('float') | first | default(100)) -%}
+          {%- endif -%}
+          {%- set ns.rows = ns.rows + [{'destination': r.item, 'success_percent': rate | round(1),
+          'error': r.msg | default('') if r.stdout is not defined else ''}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ failing | length == 0 }}"
+          violations: "{{ failing | map(attribute='destination') | map('regex_replace', '$', ' is unreachable or lossy') | list }}"
+          results: "{{ results }}"
+      vars:
+        failing: "{{ results | selectattr('success_percent', 'lt', min_success_percent | float) | list }}"

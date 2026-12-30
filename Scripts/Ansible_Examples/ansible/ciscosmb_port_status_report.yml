@@ -1,0 +1,40 @@
+---
+# Report port status (Cisco Small Business: CBS, SG)
+#
+# Lists each port's link state, speed and duplex from show interfaces
+# status, with counts and the ports that are down.
+- name: Report port status
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ciscosmb'
+        fail_msg: Needs a Cisco Small Business switch
+        quiet: true
+
+    - name: Get the port status
+      ansible.netcommon.cli_command:
+        command: show interfaces status
+      register: show
+
+    - name: Read each port
+      ansible.builtin.set_fact:
+        ports: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for line in show.stdout.splitlines() -%}
+          {%- set m = line | regex_findall('^((?:gi|te|fa|Po)\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+\S+\s+\S+\s+(Up|Down)') -%}
+          {%- if m -%}
+          {%- set ns.rows = ns.rows + [{'port': m[0][0], 'type': m[0][1], 'duplex': m[0][2], 'speed': m[0][3], 'status': m[0][4]}] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          total: "{{ ports | length }}"
+          up: "{{ ports | selectattr('status', 'equalto', 'Up') | list | length }}"
+          down: "{{ ports | selectattr('status', 'equalto', 'Down') | list | length }}"
+          down_ports: "{{ ports | selectattr('status', 'equalto', 'Down') | map(attribute='port') | list }}"
+          ports: "{{ ports }}"

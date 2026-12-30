@@ -1,0 +1,53 @@
+---
+# Check that every access point is up (Aruba wireless controller)
+#
+# Reads the AP database and flags each AP that isn't up, with its group
+# and IP address, so a dead AP or a PoE or cabling fault is noticed.
+# ignore_groups (comma-separated) skips AP groups such as a staging group.
+- name: Check that every AP is up
+  hosts: all
+  gather_facts: false
+  vars:
+    ignore_groups: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'aruba'
+        fail_msg: Needs an Aruba wireless controller (ArubaOS)
+        quiet: true
+
+    - name: Get the AP database
+      ansible.netcommon.cli_command:
+        command: show ap database
+      register: show
+
+    - name: Read each AP
+      ansible.builtin.set_fact:
+        aps: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for line in show.stdout.splitlines() -%}
+          {%- set m = line | regex_findall('^(\S+)\s+(\S+)\s+(\S+)\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)(.*)$') -%}
+          {%- if m and m[0][1] not in ignored -%}
+          {%- set ns.rows = ns.rows + [{'name': m[0][0], 'group': m[0][1], 'model': m[0][2], 'ip': m[0][3],
+          'status': m[0][4], 'uptime': (m[0][5] | trim).split()[0] | default('') if m[0][4] == 'Up' else ''}] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+      vars:
+        ignored: "{{ ignore_groups.split(',') | map('trim') | select | list }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          total: "{{ aps | length }}"
+          up: "{{ aps | selectattr('status', 'equalto', 'Up') | list | length }}"
+          aps: "{{ aps }}"
+      vars:
+        problems: >-
+          {%- set ns = namespace(found=[]) -%}
+          {%- for ap in aps if ap.status != 'Up' -%}
+          {%- set ns.found = ns.found + ['AP ' ~ ap.name ~ ' (' ~ ap.group ~ ', ' ~ ap.ip ~ ') is ' ~ ap.status] -%}
+          {%- endfor -%}
+          {{ ns.found }}

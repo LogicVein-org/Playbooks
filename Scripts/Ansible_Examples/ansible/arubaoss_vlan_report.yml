@@ -1,0 +1,41 @@
+---
+# Report the VLANs and their ports (ArubaOS-Switch / HP ProCurve)
+#
+# Reads each VLAN from the running configuration: its ID, name, untagged
+# and tagged ports, and IP address setting.
+- name: Report the VLANs
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'arubaoss'
+        fail_msg: Needs an ArubaOS-Switch (ProCurve) device
+        quiet: true
+
+    - name: Get the running configuration
+      ansible.netcommon.cli_command:
+        command: show running-config
+      register: show
+
+    - name: Read each VLAN
+      ansible.builtin.set_fact:
+        vlans: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for block in blocks -%}
+          {%- set body = block.split('exit')[0] -%}
+          {%- set ns.rows = ns.rows + [{'vlan': block.split()[0] | int,
+          'name': body | regex_findall('(?m)^\s+name "?([^"]*?)"?\s*$') | first | default(''),
+          'untagged': body | regex_findall('(?m)^\s+untagged (\S+)') | first | default(''),
+          'tagged': body | regex_findall('(?m)^\s+tagged (\S+)') | first | default(''),
+          'ip_address': body | regex_findall('(?m)^\s+ip address (.+?)\s*$') | first | default('')}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+      vars:
+        blocks: "{{ ('\n' ~ show.stdout).split('\nvlan ')[1:] }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          total: "{{ vlans | length }}"
+          vlans: "{{ vlans }}"

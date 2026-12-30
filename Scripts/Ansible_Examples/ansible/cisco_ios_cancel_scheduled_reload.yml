@@ -1,0 +1,39 @@
+---
+# Cancel a scheduled reload (Cisco IOS / IOS-XE)
+#
+# Cancels a reload scheduled with `reload in` or `reload at`, if there is
+# one, and confirms none is left.
+- name: Cancel a scheduled reload
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the scheduled reload
+      cisco.ios.ios_command:
+        commands: show reload
+      register: before
+      check_mode: false
+
+    - name: Cancel it
+      cisco.ios.ios_command:
+        commands: reload cancel
+      when: before.stdout[0] is search('Reload scheduled') and not ansible_check_mode
+
+    - name: Confirm no reload is scheduled
+      cisco.ios.ios_command:
+        commands: show reload
+        wait_for: result[0] not contains Reload scheduled
+      register: after
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          was_scheduled: "{{ before.stdout[0] is search('Reload scheduled') }}"
+          before: "{{ before.stdout[0] }}"
+          after: "{{ (after.stdout | default(['(check mode)']))[0] }}"

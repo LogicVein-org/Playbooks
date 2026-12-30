@@ -1,0 +1,36 @@
+---
+# Turn on automatic err-disable recovery (Cisco IOS / IOS-XE)
+#
+# Lets ports disabled for the causes in causes (comma-separated) come back
+# on their own after interval_seconds, so a passing problem (a flapping
+# link, a looped desk switch) doesn't need someone to re-enable the port.
+- name: Configure err-disable recovery
+  hosts: all
+  gather_facts: false
+  vars:
+    causes: bpduguard,link-flap,psecure-violation,storm-control,udld
+    interval_seconds: "300"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - causes | length > 0
+          - interval_seconds | int >= 30 and interval_seconds | int <= 86400
+        fail_msg: Needs a Cisco IOS or IOS-XE device, causes, and interval_seconds (30-86400)
+        quiet: true
+
+    - name: Configure recovery
+      cisco.ios.ios_config:
+        lines: >-
+          {{ causes.split(',') | map('trim') | reject('equalto', '') | map('regex_replace', '^', 'errdisable recovery cause ') | list
+          + ['errdisable recovery interval ' ~ interval_seconds | int] }}
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          causes: "{{ causes.split(',') | map('trim') | list }}"
+          interval_seconds: "{{ interval_seconds | int }}"
+          commands: "{{ config.commands | default([]) }}"

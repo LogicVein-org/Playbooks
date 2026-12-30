@@ -1,0 +1,44 @@
+---
+# Schedule a reload (Cisco IOS / IOS-XE)
+#
+# Saves the configuration and schedules a reload in delay_minutes with
+# `reload in`, which returns at once, so the run finishes well before the
+# device goes down. Cancel it with cisco_ios_cancel_scheduled_reload.yml.
+- name: Schedule a reload
+  hosts: all
+  gather_facts: false
+  vars:
+    delay_minutes: "10"
+    reason: Scheduled by LogicVein
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - delay_minutes | int >= 1 and delay_minutes | int <= 1440
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and delay_minutes of 1-1440
+        quiet: true
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: not ansible_check_mode
+
+    - name: Schedule the reload
+      cisco.ios.ios_command:
+        commands:
+          - command: reload in {{ delay_minutes | int }} reason {{ reason | regex_replace('[^\w .-]', '') }}
+            prompt: '\[confirm\]'
+            answer: "y"
+      when: not ansible_check_mode
+
+    - name: Get the scheduled reload
+      cisco.ios.ios_command:
+        commands: show reload
+      register: show_reload
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          reload_scheduled: "{{ show_reload.stdout[0] is search('Reload scheduled') }}"
+          show_reload: "{{ show_reload.stdout[0] }}"

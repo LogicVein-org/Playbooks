@@ -1,0 +1,48 @@
+---
+# Make the NTP servers exactly a given list (Cisco NX-OS)
+#
+# Adds each server in ntp_servers (comma-separated) that is missing and
+# removes the others, reaching them through vrf (default "management").
+- name: Set the NTP servers
+  hosts: all
+  gather_facts: false
+  vars:
+    ntp_servers: 10.50.10.1,10.50.10.2
+    vrf: management
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'nxos'
+          - ntp_servers | length > 0
+        fail_msg: Needs a Cisco NX-OS device, and ntp_servers
+        quiet: true
+
+    - name: Get the NTP servers
+      cisco.nxos.nxos_command:
+        commands: show running-config ntp
+      register: show
+      check_mode: false
+
+    - name: Work out the changes
+      ansible.builtin.set_fact:
+        wanted: "{{ ntp_servers.split(',') | map('trim') | reject('equalto', '') | list }}"
+        current: "{{ show.stdout[0] | regex_findall('(?m)^ntp server (\\S+)') }}"
+
+    - name: Change the servers
+      cisco.nxos.nxos_config:
+        lines: >-
+          {{ current | reject('in', wanted) | map('regex_replace', '^', 'no ntp server ') | list
+          + wanted | reject('in', current) | map('regex_replace', '$', ' use-vrf ' ~ vrf if vrf else '')
+          | map('regex_replace', '^', 'ntp server ') | list }}
+        match: none
+        save_when: changed
+      register: config
+      when: current | sort != wanted | sort
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          ntp_servers: "{{ wanted }}"
+          servers_before: "{{ current }}"
+          commands: "{{ config.commands | default([]) }}"

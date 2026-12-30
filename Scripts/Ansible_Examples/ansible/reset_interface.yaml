@@ -1,0 +1,21 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - name: Shutdown Interface
+      cisco.ios.ios_config:
+        lines:
+          - shutdown
+        parents: interface {{ interface }}
+    - name: Confirm Interface is Shutdown
+      cisco.ios.ios_command:
+        commands: show interface {{ interface }}
+        wait_for: result[0] contains "administratively down"
+    - name: Bring Interface Up
+      cisco.ios.ios_config:
+        lines:
+          - no shutdown
+        parents: interface {{ interface }}
+    - name: Confirm Interface is Up
+      cisco.ios.ios_command:
+        commands: show interface {{ interface }}
+        wait_for: result[0] contains "is up"

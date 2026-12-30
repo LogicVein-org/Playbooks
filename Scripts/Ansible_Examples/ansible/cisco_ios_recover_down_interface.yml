@@ -1,0 +1,52 @@
+---
+# Bring a down interface back up (Cisco IOS / IOS-XE)
+#
+# For an incident on interface_name: if its line protocol is down, sends
+# `no shutdown`, then waits for the line protocol to come up. If the
+# interface is already up, nothing changes.
+- name: Recover a down interface
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and interface_name (e.g. FastEthernet0/1)
+        quiet: true
+
+    - name: Get the interface state
+      cisco.ios.ios_command:
+        commands: show interfaces {{ interface_name }}
+      register: before
+      check_mode: false
+
+    - name: Bring the interface up
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - no shutdown
+        save_when: changed
+      register: config
+      when: before.stdout[0] is search('line protocol is down')
+
+    - name: Wait for the line protocol to come up
+      cisco.ios.ios_command:
+        commands: show interfaces {{ interface_name }}
+        wait_for: result[0] contains "line protocol is up"
+        retries: 6
+        interval: 5
+      register: after
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          was_down: "{{ before.stdout[0] is search('line protocol is down') }}"
+          state_before: "{{ before.stdout[0].splitlines() | first }}"
+          state_after: "{{ (after.stdout | default(before.stdout))[0].splitlines() | first }}"
+          commands: "{{ config.commands | default([]) }}"

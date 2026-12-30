@@ -1,0 +1,62 @@
+---
+# Enable or disable a port, and label it (Extreme Networks EXOS)
+#
+# Enables or disables port_id (e.g. 5, or 1:5 on a stack) and, when
+# description is given, sets its display string; then saves the
+# configuration. Don't disable the port Ansible connects through.
+- name: Set a port's state
+  hosts: all
+  gather_facts: false
+  vars:
+    port_id: ""
+    state: disabled
+    description: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'exos'
+          - port_id is match('^\d+(:\d+)?$')
+          - state in ['enabled', 'disabled']
+          - description is match('^[\w .-]{0,32}$')
+        fail_msg: Needs an Extreme Networks EXOS switch, port_id, state (enabled or disabled) and an optional description
+        quiet: true
+
+    - name: Get the port
+      ansible.netcommon.cli_command:
+        command: show ports {{ port_id }} no-refresh
+      register: before
+      check_mode: false
+
+    - name: Read it
+      ansible.builtin.set_fact:
+        row: "{{ before.stdout | regex_findall('(?m)^' ~ (port_id | regex_escape) ~ '\\s+(.*?)\\s+\\S+\\s+(E|D)\\s') | first | default([]) }}"
+
+    - name: Refuse a port the switch doesn't have
+      ansible.builtin.assert:
+        that: row | length == 2
+        fail_msg: Port {{ port_id }} wasn't found
+        quiet: true
+
+    - name: Work out the lines
+      ansible.builtin.set_fact:
+        state_before: "{{ 'enabled' if row[1] == 'E' else 'disabled' }}"
+        needed: >-
+          {{ ([] if (row[1] == 'E') == (state == 'enabled') else [('enable' if state == 'enabled' else 'disable') ~ ' ports ' ~ port_id])
+          + (['configure ports ' ~ port_id ~ ' display-string ' ~ description | replace(' ', '_')]
+             if description and row[0] | trim != description | replace(' ', '_') else []) }}
+
+    - name: Apply them
+      community.network.exos_config:
+        lines: "{{ needed }}"
+        match: none
+        save_when: changed
+      when: needed | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          port: "{{ port_id }}"
+          state_before: "{{ state_before }}"
+          state_after: "{{ state }}"
+          commands: "{{ needed }}"

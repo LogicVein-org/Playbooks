@@ -1,0 +1,41 @@
+---
+# Report port status (Extreme Networks VOSS / Fabric Engine)
+#
+# Lists each Ethernet port's description, admin and operational state from
+# show interfaces gigabitEthernet, with counts and the ports that are
+# admin up but operationally down.
+- name: Report port status
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'voss'
+        fail_msg: Needs an Extreme Networks VOSS (Fabric Engine) switch
+        quiet: true
+
+    - name: Get the port interfaces
+      ansible.netcommon.cli_command:
+        command: show interfaces gigabitEthernet
+      register: show
+
+    - name: Read each port
+      ansible.builtin.set_fact:
+        ports: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for line in show.stdout.splitlines() -%}
+          {%- set m = line | regex_findall('^(\d+/\d+(?:/\d+)?)\s+\d+\s+(.*?)\s+(?:true|false)\s+(?:true|false)\s+\d+\s+\S+\s+(up|down)\s+(up|down)\s*$') -%}
+          {%- if m -%}
+          {%- set ns.rows = ns.rows + [{'port': m[0][0], 'description': m[0][1], 'admin': m[0][2], 'oper': m[0][3]}] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          total: "{{ ports | length }}"
+          up: "{{ ports | selectattr('oper', 'equalto', 'up') | list | length }}"
+          admin_down: "{{ ports | selectattr('admin', 'equalto', 'down') | list | length }}"
+          admin_up_oper_down: "{{ ports | selectattr('admin', 'equalto', 'up') | selectattr('oper', 'equalto', 'down') | map(attribute='port') | list }}"
+          ports: "{{ ports }}"

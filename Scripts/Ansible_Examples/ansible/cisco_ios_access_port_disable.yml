@@ -1,0 +1,56 @@
+---
+# Disable an access port (Cisco IOS / IOS-XE)
+#
+# Shuts interface_name down, if it is an access port; trunk and routed ports are refused, so an
+# uplink can't be changed by mistake.
+- name: Disable an access port
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and interface_name (e.g. GigabitEthernet1/0/20)
+        quiet: true
+
+    - name: Get the port state
+      cisco.ios.ios_command:
+        commands:
+          - show interfaces {{ interface_name }} switchport
+          - show interfaces {{ interface_name }}
+      register: before
+      check_mode: false
+
+    - name: Refuse anything but an access port
+      ansible.builtin.assert:
+        that: "before.stdout[0] is search('Administrative Mode: (static access|dynamic desirable|dynamic auto)')"
+        fail_msg: "{{ interface_name }} isn't an access port"
+        quiet: true
+
+    - name: Change the port
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - shutdown
+        save_when: changed
+      register: config
+      when: before.stdout[1] is not search('administratively down')
+
+    - name: Confirm the change
+      cisco.ios.ios_command:
+        commands: show interfaces {{ interface_name }}
+        wait_for: result[0] contains administratively down
+      register: after
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          state_before: "{{ before.stdout[1].splitlines() | first }}"
+          state_after: "{{ (after.stdout | default(before.stdout[1:]))[0].splitlines() | first }}"
+          commands: "{{ config.commands | default([]) }}"

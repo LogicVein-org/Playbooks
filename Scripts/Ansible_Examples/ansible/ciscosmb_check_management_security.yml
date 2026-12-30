@@ -1,0 +1,36 @@
+---
+# Check management access settings (Cisco Small Business: CBS, SG)
+#
+# Flags the insecure or missing management settings in the running
+# configuration: telnet on, the plain-HTTP web interface on (it is by
+# default), SSH off, no syslog server, and the SNMP communities public or
+# private.
+- name: Check management access settings
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ciscosmb'
+        fail_msg: Needs a Cisco Small Business switch
+        quiet: true
+
+    - name: Get the running configuration
+      ansible.netcommon.cli_command:
+        command: show running-config
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+      vars:
+        config: "{{ show.stdout }}"
+        problems: >-
+          {{ (['Telnet is enabled'] if config is search('(?m)^ip telnet server') else [])
+          + ([] if config is search('(?m)^no ip http server') else ['The plain-HTTP web interface is enabled'])
+          + ([] if config is search('(?m)^ip ssh server') else ['The SSH server is disabled'])
+          + ([] if config is search('(?m)^logging host ') else ['No syslog server is configured'])
+          + (config | regex_findall('(?m)^snmp-server community (public|private)(?:\s|$)') | unique
+             | map('regex_replace', '^', 'SNMP community ') | map('regex_replace', '$', ' is configured') | list) }}

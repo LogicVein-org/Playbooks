@@ -1,0 +1,61 @@
+---
+# Check CPU and memory use (Cisco IOS / IOS-XE)
+#
+# Flags a five-minute CPU average above max_cpu_percent, or processor
+# memory use above max_memory_percent, and returns the busiest processes.
+# Fails, with no compliance result, if the output has no five-minute CPU
+# average or processor pool figures to check.
+- name: Check CPU and memory
+  hosts: all
+  gather_facts: false
+  vars:
+    max_cpu_percent: "80"
+    max_memory_percent: "85"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get CPU and memory use
+      cisco.ios.ios_command:
+        commands:
+          - show processes cpu sorted 5min
+          - show processes memory | include Processor Pool
+      register: show
+
+    - name: Check the output has the figures
+      ansible.builtin.assert:
+        that: missing | length == 0
+        fail_msg: "Couldn't read {{ missing | join(' or ') }} from the device's output, so CPU and memory weren't checked"
+        quiet: true
+      vars:
+        missing: >-
+          {{ ([] if show.stdout[0] is search('five minutes: \d+%') else ['the five-minute CPU average'])
+          + ([] if show.stdout[1] is search('Total:\s*[1-9]') and show.stdout[1] is search('Used:\s*\d')
+          else ['the processor pool total and used memory']) }}
+
+    - name: Read the figures
+      ansible.builtin.set_fact:
+        cpu_5s: "{{ show.stdout[0] | regex_findall('five seconds: (\\d+)%') | first | default(0) | int }}"
+        cpu_5m: "{{ show.stdout[0] | regex_findall('five minutes: (\\d+)%') | first | default(0) | int }}"
+        mem_total: "{{ show.stdout[1] | regex_findall('Total:\\s*(\\d+)') | first | default(0) | int }}"
+        mem_used: "{{ show.stdout[1] | regex_findall('Used:\\s*(\\d+)') | first | default(0) | int }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ violations | length == 0 }}"
+          violations: "{{ violations }}"
+          cpu_five_seconds_percent: "{{ cpu_5s | int }}"
+          cpu_five_minutes_percent: "{{ cpu_5m | int }}"
+          memory_used_percent: "{{ memory_percent }}"
+          top_processes_5min: >-
+            {{ (show.stdout[0] | regex_findall('(?m)^\s*\d+\s+\d+\s+\d+\s+\d+\s+[\d.]+%\s+[\d.]+%\s+([\d.]+)%\s+\d+\s+(.+?)\s*$'))[:5]
+            | map('reverse') | map('join', ': ') | map('regex_replace', '$', '%') | list }}
+      vars:
+        memory_percent: "{{ ((mem_used | int) * 100 / (mem_total | int)) | round(1) }}"
+        violations: >-
+          {{ (['CPU five-minute average is ' ~ cpu_5m ~ '%'] if cpu_5m | int > max_cpu_percent | int else [])
+          + (['Processor memory is ' ~ memory_percent ~ '% used'] if memory_percent | float > max_memory_percent | float else []) }}

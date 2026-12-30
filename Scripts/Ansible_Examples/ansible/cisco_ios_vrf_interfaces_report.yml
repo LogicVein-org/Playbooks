@@ -1,0 +1,39 @@
+---
+# List the interfaces in a VRF (Cisco IOS / IOS-XE)
+#
+# Lists the interfaces assigned to vrf_name, with their addresses and
+# protocol state, from `show ip vrf interfaces`.
+- name: List the interfaces in a VRF
+  hosts: all
+  gather_facts: false
+  vars:
+    vrf_name: Mgmt-vrf
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - vrf_name | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and vrf_name
+        quiet: true
+
+    - name: Get the VRF's interfaces
+      cisco.ios.ios_command:
+        commands: show ip vrf interfaces {{ vrf_name }}
+      register: show_vrf
+
+    - name: Read the interfaces
+      ansible.builtin.set_fact:
+        rows: "{{ show_vrf.stdout[0] | regex_findall('(?m)^(\\S+)\\s+(\\d[\\d.]*|unassigned)\\s+(\\S+)\\s+(up|down)') }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          vrf_name: "{{ vrf_name }}"
+          interface_count: "{{ rows | length }}"
+          interfaces: >-
+            {%- set ns = namespace(rows=[]) -%}
+            {%- for name, ip, vrf, protocol in rows -%}
+            {%- set ns.rows = ns.rows + [{'interface': name, 'ip': ip, 'protocol': protocol}] -%}
+            {%- endfor -%}
+            {{ ns.rows }}

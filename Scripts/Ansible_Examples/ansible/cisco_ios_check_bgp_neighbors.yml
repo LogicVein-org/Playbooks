@@ -1,0 +1,54 @@
+---
+# Check that BGP sessions are established (Cisco IOS / IOS-XE)
+#
+# Reads `show ip bgp summary` and flags each neighbor that isn't
+# Established, or that sends fewer than min_prefixes prefixes; set
+# expected_neighbors to also flag one that is missing.
+- name: Check BGP neighbors
+  hosts: all
+  gather_facts: false
+  vars:
+    min_prefixes: "0"
+    expected_neighbors: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the BGP summary
+      cisco.ios.ios_command:
+        commands: show ip bgp summary
+      register: show
+
+    - name: Read the neighbors
+      ansible.builtin.set_fact:
+        neighbors: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for address, asn, updown, state in show.stdout[0]
+          | regex_findall('(?m)^(\d+\.\d+\.\d+\.\d+)\s+\d+\s+(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+(\S+)\s+(\S+(?: \(Admin\))?)\s*$') -%}
+          {%- set ns.rows = ns.rows + [{'neighbor': address, 'remote_as': asn | int, 'up_down': updown,
+          'established': state is match('^\d+$'), 'state': 'Established' if state is match('^\d+$') else state,
+          'prefixes': state | int if state is match('^\d+$') else 0}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ violations | length == 0 }}"
+          violations: "{{ violations }}"
+          neighbors: "{{ neighbors }}"
+      vars:
+        violations: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for n in neighbors -%}
+          {%- if not n.established -%}{%- set ns.rows = ns.rows + [n.neighbor ~ ' is ' ~ n.state] -%}
+          {%- elif n.prefixes < min_prefixes | int -%}{%- set ns.rows = ns.rows + [n.neighbor ~ ' sends only ' ~ n.prefixes ~ ' prefixes'] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- for e in expected_neighbors.split(',') | map('trim') | reject('equalto', '') -%}
+          {%- if e not in neighbors | map(attribute='neighbor') | list -%}{%- set ns.rows = ns.rows + [e ~ ' is not configured'] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}

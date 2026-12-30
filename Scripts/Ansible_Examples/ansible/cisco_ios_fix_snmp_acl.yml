@@ -1,0 +1,60 @@
+---
+# Make the SNMP ACL match the approved list (Cisco IOS / IOS-XE)
+#
+# Compares the extended ACL acl_name with the approved SNMP hosts. If it is
+# missing or different, the ACL is removed and rebuilt: one `permit udp host
+# <host> any eq snmp` entry per host (sequence 10, 20, ...), then `deny ip
+# any any`. While it is rebuilt (a moment), SNMP isn't filtered by it.
+- name: Fix the SNMP ACL
+  hosts: all
+  gather_facts: false
+  vars:
+    acl_name: SNMP-POLICER-ACL
+    snmp_hosts: 10.50.10.222,10.50.10.157,10.50.10.199
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - acl_name is match('^\S+$')
+          - snmp_hosts | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, acl_name, and snmp_hosts
+        quiet: true
+
+    - name: Get the ACL
+      cisco.ios.ios_command:
+        commands: show ip access-lists {{ acl_name }}
+      register: show_acl
+      check_mode: false
+
+    - name: Compare it with the approved entries
+      ansible.builtin.set_fact:
+        current_entries: >-
+          {{ show_acl.stdout[0] | regex_findall('(?m)^\s+(\d+ [^(]*?)\s*(?:\(\d+ match\S*\))?\s*$')
+          | map('regex_replace', '\s+', ' ') | list }}
+        wanted_entries: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for host in snmp_hosts.split(',') | map('trim') | reject('equalto', '') -%}
+          {%- set ns.rows = ns.rows + [(loop.index * 10) ~ ' permit udp host ' ~ host ~ ' any eq snmp'] -%}
+          {%- endfor -%}
+          {{ ns.rows + [((ns.rows | length + 1) * 10) ~ ' deny ip any any'] }}
+
+    - name: Rebuild the ACL
+      cisco.ios.ios_config:
+        before:
+          - no ip access-list extended {{ acl_name }}
+        parents: ip access-list extended {{ acl_name }}
+        lines: "{{ wanted_entries }}"
+        match: none
+        save_when: changed
+      register: config
+      when: current_entries != wanted_entries
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          acl_name: "{{ acl_name }}"
+          was_compliant: "{{ current_entries == wanted_entries }}"
+          entries_before: "{{ current_entries }}"
+          entries_wanted: "{{ wanted_entries }}"
+          commands: "{{ config.commands | default([]) }}"

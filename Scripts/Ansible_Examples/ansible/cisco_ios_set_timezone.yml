@@ -1,0 +1,42 @@
+---
+# Set the time zone and daylight saving (Cisco IOS / IOS-XE)
+#
+# Sets `clock timezone` and, when summer_time_zone is set,
+# `clock summer-time <zone> recurring` (the US/Canada rule by default;
+# change summer_time_rule for elsewhere).
+- name: Set the time zone
+  hosts: all
+  gather_facts: false
+  vars:
+    timezone_name: EST
+    utc_offset_hours: "-5"
+    summer_time_zone: EDT
+    summer_time_rule: recurring
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - timezone_name is match('^\w{1,7}$')
+          - utc_offset_hours | int >= -23 and utc_offset_hours | int <= 23
+        fail_msg: Needs a Cisco IOS or IOS-XE device, timezone_name (e.g. EST) and utc_offset_hours (-23 to 23)
+        quiet: true
+
+    - name: Set the time zone
+      cisco.ios.ios_config:
+        lines: >-
+          {{ ['clock timezone ' ~ timezone_name ~ ' ' ~ utc_offset_hours | int ~ ' 0']
+          + (['clock summer-time ' ~ summer_time_zone ~ ' ' ~ summer_time_rule] if summer_time_zone else []) }}
+        save_when: changed
+      register: config
+
+    - name: Get the clock
+      cisco.ios.ios_command:
+        commands: show clock
+      register: clock
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          clock: "{{ clock.stdout[0] }}"
+          commands: "{{ config.commands | default([]) }}"

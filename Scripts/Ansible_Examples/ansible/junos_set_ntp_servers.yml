@@ -1,0 +1,39 @@
+---
+# Make the NTP servers exactly a given list (Juniper Junos, NETCONF)
+#
+# Replaces `system ntp server` with ntp_servers (comma-separated) in one
+# commit. Set confirm_minutes to commit confirmed: the change rolls back on
+# its own unless junos_confirm_commit.yml confirms it in time. Needs the
+# NETCONF connection (the LogicVein Playbook passes it) and `set system
+# services netconf ssh` on the device.
+- name: Set the NTP servers
+  hosts: all
+  gather_facts: false
+  vars:
+    ntp_servers: 10.50.10.1,10.50.10.2
+    confirm_minutes: "0"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'junos'
+          - ntp_servers | length > 0
+          - confirm_minutes | int >= 0 and confirm_minutes | int <= 60
+        fail_msg: Needs a Juniper Junos device, ntp_servers, and confirm_minutes (0-60)
+        quiet: true
+
+    - name: Replace the NTP servers
+      juniper.device.junos_config:
+        lines: >-
+          {{ ['delete system ntp server']
+          + ntp_servers.split(',') | map('trim') | reject('equalto', '') | map('regex_replace', '^', 'set system ntp server ') | list }}
+        comment: NTP servers set by LogicVein
+        confirm: "{{ confirm_minutes | int }}"
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          ntp_servers: "{{ ntp_servers.split(',') | map('trim') | list }}"
+          commit_confirmed_minutes: "{{ confirm_minutes | int }}"
+          diff: "{{ config.diff.prepared | default('') }}"

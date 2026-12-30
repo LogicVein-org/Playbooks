@@ -1,0 +1,47 @@
+---
+# Free up storage (Juniper Junos)
+#
+# Runs `request system storage cleanup`, which deletes rotated logs, crash
+# files and temporary files, to make room for an upgrade package. With
+# dry_run (check mode) it only lists what would be deleted.
+- name: Clean up storage
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'junos'
+        fail_msg: Needs a Juniper Junos device
+        quiet: true
+
+    - name: Get the storage use
+      juniper.device.junos_command:
+        commands: show system storage
+      register: before
+      check_mode: false
+
+    - name: List what would be deleted
+      juniper.device.junos_command:
+        commands: request system storage cleanup dry-run
+      register: dry_run_out
+      check_mode: false
+      when: ansible_check_mode
+
+    - name: Clean up
+      juniper.device.junos_command:
+        commands: request system storage cleanup no-confirm
+      register: cleanup
+      when: not ansible_check_mode
+
+    - name: Get the storage use after cleaning up
+      juniper.device.junos_command:
+        commands: show system storage
+      register: after
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          var_used_percent_before: "{{ before.stdout[0] | regex_findall('(?m)(\\d+)%\\s+\\S*/var\\s*$') | first | default('') }}"
+          var_used_percent_after: "{{ (after.stdout | default(['']))[0] | regex_findall('(?m)(\\d+)%\\s+\\S*/var\\s*$') | first | default('') }}"
+          output: "{{ (dry_run_out.stdout | default(cleanup.stdout | default([''])))[0] }}"

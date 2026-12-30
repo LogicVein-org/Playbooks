@@ -1,0 +1,44 @@
+---
+# Add an address to a firewall address list (MikroTik RouterOS)
+#
+# Adds address to the firewall address list list_name (e.g. a blocklist the
+# firewall drops), with a comment and an optional entry_timeout, unless it is
+# already there.
+- name: Add to an address list
+  hosts: all
+  gather_facts: false
+  vars:
+    list_name: blocklist
+    address: ""
+    comment: Added by LogicVein
+    entry_timeout: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'routeros'
+          - list_name is match('^[\w.-]+$')
+          - address is match('^[\d.]+(/\d+)?$')
+          - not entry_timeout or entry_timeout is match('^\d+[smhdw]?$')
+        fail_msg: Needs a MikroTik RouterOS device, list_name, an IPv4 address or prefix, and an optional timeout (e.g. 1d)
+        quiet: true
+
+    - name: Look for the entry
+      community.routeros.command:
+        commands: /ip firewall address-list print terse where list={{ list_name }} address={{ address }}
+      register: existing
+      check_mode: false
+
+    - name: Add the entry
+      community.routeros.command:
+        commands: >-
+          /ip firewall address-list add list={{ list_name }} address={{ address }}
+          comment="{{ comment | replace('"', '') }}"{{ (' timeout=' ~ entry_timeout) if entry_timeout else '' }}
+      when: not ansible_check_mode and existing.stdout[0] is not search('address=')
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          list_name: "{{ list_name }}"
+          address: "{{ address }}"
+          already_present: "{{ existing.stdout[0] is search('address=') }}"

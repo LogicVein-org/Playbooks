@@ -1,0 +1,145 @@
+---
+# Make room in flash for a new image (Cisco IOS)
+#
+# For a switch with little flash, such as a Catalyst 2950. Deletes an old
+# copy of image_file (or the copy stops to ask to overwrite it), then, while
+# less than needed_kb is free: remove_path, other .bin images
+# (remove_old_images), and last the running image, if at the top of flash
+# (remove_running_image: it runs on from RAM, but can't boot until the new
+# image is in).
+# Nothing when that can't make room. A dry run lists what it would delete.
+- name: Make room in flash for a new image
+  hosts: all
+  gather_facts: false
+  vars:
+    image_file: c2950-i6k2l2q4-mz.121-22.EA13.bin
+    # Either Catalyst 2950 image of the complete upgrade (12.1(22)EA13 is 3635 KB).
+    needed_kb: "3640"
+    filesystem: flash
+    # Also deleted when there isn't room, e.g. flash:html (the web interface files); empty for none.
+    remove_path: ""
+    remove_old_images: "true"
+    remove_running_image: "false"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - image_file is match('^[^:/\s]+$')
+          - needed_kb is match('^\d+$')
+          - filesystem is match('^\w+$')
+          - remove_path == '' or remove_path is match('^\w+:/?\S+$')
+        fail_msg: >-
+          Needs a Cisco IOS device, image_file (a file name, without flash:), needed_kb (a number of KB),
+          filesystem (e.g. flash) and remove_path (e.g. flash:html, or empty)
+        quiet: true
+
+    - name: Get the flash contents and the running image
+      cisco.ios.ios_command:
+        commands:
+          - "dir {{ filesystem }}:"
+          - show version | include System image file
+      register: show
+      check_mode: false
+
+    - name: Read the free space, the running image and the files
+      ansible.builtin.set_fact:
+        free_kb: "{{ ((show.stdout[0] | regex_findall('(\\d+) bytes free') | first | default(0) | int) / 1024) | int }}"
+        running: "{{ show.stdout[1] | regex_findall('\"(\\S+)\"') | first | default('') | regex_replace('^\\w+:/?', '') }}"
+        # Each listing line as [permissions, size, name].
+        entries: "{{ show.stdout[0] | regex_findall('(?m)^\\s*\\d+\\s+(\\S+)\\s+(\\d+)\\s.*\\s(\\S+)\\s*$') }}"
+        remove_name: "{{ remove_path.split(':')[-1].strip('/') }}"
+
+    - name: Refuse to delete the running image
+      ansible.builtin.assert:
+        that:
+          - remove_name == '' or (running ~ '/') is not match((remove_name | regex_escape) ~ '/')
+          - running.split('/')[-1] != image_file
+        fail_msg: >-
+          {{ 'The switch already boots ' ~ image_file if running.split('/')[-1] == image_file
+          else 'The switch boots ' ~ running ~ ', which is in ' ~ remove_path }}
+        quiet: true
+
+    - name: List remove_path's files, in its subdirectories too
+      cisco.ios.ios_command:
+        commands: dir /recursive {{ remove_path }}
+      register: listing
+      check_mode: false
+      when: remove_name != '' and entries | selectattr(2, 'equalto', remove_name) | selectattr(0, 'match', 'd') | list | length > 0
+
+    - name: Work out what to delete
+      ansible.builtin.set_fact:
+        plan: >-
+          {%- set ns = namespace(items=[], optional=[], free=free_kb | int) -%}
+          {%- for e in entries if e[2] == image_file and e[0] is match('-') -%}
+            {%- set ns.items = ns.items + [{'path': filesystem ~ ':' ~ e[2], 'kb': (e[1] | int / 1024) | int}] -%}
+            {%- set ns.free = ns.free + (e[1] | int / 1024) | int -%}
+          {%- endfor -%}
+          {%- for e in entries if remove_name != '' and e[2] == remove_name -%}
+            {%- set size = (listing.stdout[0] | regex_findall('(?m)^\s*\d+\s+-\S+\s+(\d+)\s') | map('int') | sum)
+                if listing.stdout is defined else e[1] | int -%}
+            {%- set ns.optional = ns.optional + [{'path': remove_path, 'kb': (size / 1024) | int}] -%}
+          {%- endfor -%}
+          {%- if remove_old_images | bool -%}
+            {%- for e in entries if e[0] is match('-') and e[2] is search('\.bin$') and e[2] not in [image_file, running] -%}
+              {%- set ns.optional = ns.optional + [{'path': filesystem ~ ':' ~ e[2], 'kb': (e[1] | int / 1024) | int}] -%}
+            {%- endfor -%}
+          {%- endif -%}
+          {%- if remove_running_image | bool -%}
+            {%- for e in entries if e[0] is match('-') and e[2] == running and e[2] != image_file -%}
+              {%- set ns.optional = ns.optional + [{'path': filesystem ~ ':' ~ e[2], 'kb': (e[1] | int / 1024) | int}] -%}
+            {%- endfor -%}
+          {%- endif -%}
+          {%- for item in ns.optional if ns.free < needed_kb | int -%}
+            {%- set ns.items = ns.items + [item] -%}
+            {%- set ns.free = ns.free + item.kb -%}
+          {%- endfor -%}
+          {{ {'delete': ns.items, 'free_kb': ns.free} }}
+
+    - name: Fail before deleting anything when that still leaves too little room
+      ansible.builtin.assert:
+        that:
+          - plan.free_kb | int >= needed_kb | int
+        fail_msg: >-
+          Only {{ free_kb }} KB free in flash, {{ needed_kb }} KB needed, and deleting
+          {{ (plan.delete | map(attribute='path') | join(', ')) or 'nothing' }} would leave {{ plan.free_kb }} KB
+        quiet: true
+
+    - name: Delete
+      cisco.ios.ios_command:
+        commands:
+          # 12.1 still asks "Delete filename [...]?" despite /force; Enter keeps the name.
+          - command: delete /force /recursive {{ item.path }}
+            prompt: 'Delete filename \[\S*\]\?'
+            answer: ""
+      loop: "{{ plan.delete }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when: not ansible_check_mode
+
+    - name: Get the free space now
+      cisco.ios.ios_command:
+        commands: "dir {{ filesystem }}:"
+      register: after
+      check_mode: false
+
+    - name: Read the free space now
+      ansible.builtin.set_fact:
+        free_kb_after: "{{ ((after.stdout[0] | regex_findall('(\\d+) bytes free') | first | default(0) | int) / 1024) | int }}"
+
+    - name: Fail when there still isn't room
+      ansible.builtin.assert:
+        that:
+          - ansible_check_mode or free_kb_after | int >= needed_kb | int
+        fail_msg: Only {{ free_kb_after }} KB free in flash after deleting, {{ needed_kb }} KB needed
+        quiet: true
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          free_kb_before: "{{ free_kb | int }}"
+          free_kb_after: "{{ free_kb_after | int }}"
+          needed_kb: "{{ needed_kb | int }}"
+          deleted: "{{ [] if ansible_check_mode else plan.delete | map(attribute='path') | list }}"
+          would_delete: "{{ plan.delete | map(attribute='path') | list }}"
+          running_image_deleted: "{{ not ansible_check_mode and (filesystem ~ ':' ~ running) in (plan.delete | map(attribute='path') | list) }}"

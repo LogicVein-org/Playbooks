@@ -1,0 +1,80 @@
+---
+# Add VLANs to a trunk port (Cisco IOS / IOS-XE)
+#
+# Adds vlans (e.g. "98" or "98,100-110") to the trunk's allowed list with
+# `switchport trunk allowed vlan add`, which never removes VLANs. It refuses
+# a port that isn't a trunk, and does nothing if the VLANs are already
+# allowed.
+- name: Add VLANs to a trunk port
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    vlans: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+          - vlans is match('^\d+(-\d+)?(,\d+(-\d+)?)*$')
+        fail_msg: Needs a Cisco IOS or IOS-XE device, interface_name, and vlans such as 98 or 98,100-110
+        quiet: true
+
+    - name: Get the switchport state
+      cisco.ios.ios_command:
+        commands: show interfaces {{ interface_name }} switchport
+      register: before
+      check_mode: false
+
+    - name: Read the allowed VLANs
+      ansible.builtin.set_fact:
+        is_trunk: "{{ before.stdout[0] is search('Administrative Mode: trunk') }}"
+        allowed_text: >-
+          {{ before.stdout[0] | regex_findall('Trunking VLANs Enabled:\s*([\d,\s-]+|ALL)')
+          | first | default('') | regex_replace('\s', '') }}
+
+    - name: Refuse a port that isn't a trunk
+      ansible.builtin.assert:
+        that: is_trunk
+        fail_msg: "{{ interface_name }} isn't a trunk port"
+        quiet: true
+
+    - name: Work out which VLANs are missing
+      ansible.builtin.set_fact:
+        missing_vlans: >-
+          {%- set ns = namespace(allowed=[], wanted=[]) -%}
+          {%- for part in (allowed_text if allowed_text != 'ALL' else '1-4094').split(',') if part -%}
+          {%- set ns.allowed = ns.allowed + range(part.split('-')[0] | int, part.split('-')[-1] | int + 1) | list -%}
+          {%- endfor -%}
+          {%- for part in vlans.split(',') -%}
+          {%- set ns.wanted = ns.wanted + range(part.split('-')[0] | int, part.split('-')[-1] | int + 1) | list -%}
+          {%- endfor -%}
+          {{ ns.wanted | reject('in', ns.allowed) | list }}
+
+    - name: Add the VLANs
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - switchport trunk allowed vlan add {{ missing_vlans | join(',') }}
+        match: none
+        save_when: changed
+      register: config
+      when: missing_vlans | length > 0
+
+    - name: Get the allowed VLANs after the change
+      cisco.ios.ios_command:
+        commands: show interfaces {{ interface_name }} switchport
+      register: after
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          allowed_vlans_before: "{{ allowed_text }}"
+          vlans_added: "{{ missing_vlans }}"
+          allowed_vlans_after: >-
+            {{ (after.stdout | default(before.stdout))[0] | regex_findall('Trunking VLANs Enabled:\s*([\d,\s-]+|ALL)')
+            | first | default('') | regex_replace('\s', '') }}
+          commands: "{{ config.commands | default([]) }}"

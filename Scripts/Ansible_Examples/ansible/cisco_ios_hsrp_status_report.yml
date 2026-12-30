@@ -1,0 +1,42 @@
+---
+# Report HSRP group state (Cisco IOS / IOS-XE)
+#
+# Lists each HSRP group with its priority, preemption, state, and the
+# active, standby and virtual addresses, from `show standby brief`. Set
+# expected_state (Active or Standby) to flag groups in another state.
+- name: Report HSRP state
+  hosts: all
+  gather_facts: false
+  vars:
+    expected_state: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the HSRP groups
+      cisco.ios.ios_command:
+        commands: show standby brief
+      register: show
+
+    - name: Read each group
+      ansible.builtin.set_fact:
+        hsrp_groups: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for iface, grp, prio, preempt, state, active, standby, vip in show.stdout[0]
+          | regex_findall('(?m)^(\S+)\s+(\d+)\s+(\d+)\s+(P?)\s*(Active|Standby|Speak|Listen|Init|Learn)\s+(\S+)\s+(\S+)\s+(\S+)') -%}
+          {%- set ns.rows = ns.rows + [{'interface': iface, 'group': grp | int, 'priority': prio | int, 'preempt': preempt == 'P',
+          'state': state, 'active': active, 'standby': standby, 'virtual_ip': vip}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          groups: "{{ hsrp_groups }}"
+          active_groups: "{{ hsrp_groups | selectattr('state', 'equalto', 'Active') | length }}"
+          unexpected_state: >-
+            {{ hsrp_groups | rejectattr('state', 'equalto', expected_state) | map(attribute='interface') | list
+            if expected_state else [] }}

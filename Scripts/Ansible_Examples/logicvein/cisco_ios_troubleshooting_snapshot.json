@@ -1,0 +1,217 @@
+{
+    "versionId": -2,
+    "visualScriptId": "d9188f12-908b-5ddb-85c1-2e2a25e1f8d0",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Collect a troubleshooting snapshot",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Collect a troubleshooting snapshot (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "8de99ad6-ac70-5aac-834b-be7c5a87f0c9",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "show_commands": {
+                                "value": "show version,show inventory,show processes cpu sorted 5sec | exclude 0.00%, show ip interface brief,show interfaces counters errors,show logging | include %"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "c0dfdcf4-76df-58c7-bea1-93be7347bc51",
+                            "name": "show_commands",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "show version,show inventory,show processes cpu sorted 5sec | exclude 0.00%, show ip interface brief,show interfaces counters errors,show logging | include %",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "374bf8f8-87a1-5390-9811-eb211f06531e",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_troubleshooting_snapshot.yml\",\n    {\n        \"show_commands\": lvi.get(\"show_commands\", default=\"show version,show inventory,show processes cpu sorted 5sec | exclude 0.00%, show ip interface brief,show interfaces counters errors,show logging | include %\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "1952a310-d620-5803-9abf-023760274015",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Collect a troubleshooting snapshot (Cisco IOS / IOS-XE)<br>Runs a set of show commands and returns each one's output, a quick alternative to `show tech-support`, which can take longer than the sandbox's script timeout. A command that fails is reported, not fatal. Only `show` commands are accepted.<br>Ansible playbook:<br>• cisco_ios_troubleshooting_snapshot.yml<br>Inputs:<br>• show_commands<br>Returns:<br>• snapshot<br>• failed_commands</span>",
+                "plainText": "Collect a troubleshooting snapshot (Cisco IOS / IOS-XE)\nRuns a set of show commands and returns each one's output, a quick alternative to `show tech-support`, which can take longer than the sandbox's script timeout. A command that fails is reported, not fatal. Only `show` commands are accepted.\nAnsible playbook:\n• cisco_ios_troubleshooting_snapshot.yml\nInputs:\n• show_commands\nReturns:\n• snapshot\n• failed_commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "71344a4b-5584-533f-846c-1184a6c3bc82",
+            "versionId": 900,
+            "fromNode": "8de99ad6-ac70-5aac-834b-be7c5a87f0c9",
+            "fromHandle": "device",
+            "toNode": "374bf8f8-87a1-5390-9811-eb211f06531e",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

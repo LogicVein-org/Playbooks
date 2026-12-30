@@ -1,0 +1,40 @@
+---
+# Check ASA failover health (Cisco ASA)
+#
+# Checks that failover is on, this unit and its peer are in an Active /
+# Standby Ready pair, and returns each unit's role and state. Each problem
+# is a violation.
+- name: Check failover
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'asa'
+        fail_msg: Needs a Cisco ASA
+        quiet: true
+
+    - name: Get the failover state
+      cisco.asa.asa_command:
+        commands: show failover
+      register: show
+
+    - name: Read it
+      ansible.builtin.set_fact:
+        failover_on: "{{ show.stdout[0] is search('(?m)^Failover On') }}"
+        this_host: "{{ show.stdout[0] | regex_findall('This host: (\\S+) - (.+)') | first | default(['', '']) }}"
+        other_host: "{{ show.stdout[0] | regex_findall('Other host: (\\S+) - (.+)') | first | default(['', '']) }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          this_unit: "{{ this_host | join(' - ') | trim }}"
+          peer_unit: "{{ other_host | join(' - ') | trim }}"
+      vars:
+        states: "{{ [this_host[1] | trim, other_host[1] | trim] | sort }}"
+        problems: >-
+          {{ ([] if failover_on else ['Failover is off'])
+          + ([] if not failover_on or states == ['Active', 'Standby Ready'] else
+             ['Failover pair is ' ~ (this_host[1] | trim) ~ ' / ' ~ (other_host[1] | trim) ~ ', not Active / Standby Ready']) }}

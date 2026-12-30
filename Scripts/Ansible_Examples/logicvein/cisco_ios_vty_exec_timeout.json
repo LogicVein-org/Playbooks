@@ -1,0 +1,335 @@
+{
+    "versionId": -2,
+    "visualScriptId": "92ee0e68-9b19-5d06-a12b-8b3a8e8f3904",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Set the VTY session timeout",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Set the idle session timeout on the VTY lines (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "74219250-26d0-57c1-bd49-509b1f7936af",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "vty_range": {
+                                "value": "0 15"
+                            },
+                            "timeout_minutes": {
+                                "value": "30"
+                            },
+                            "include_console": {
+                                "value": "false"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "583b4c78-2d43-5a43-8e0d-31845f9ff1de",
+                            "name": "vty_range",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "0 15",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "860a73cc-fa9b-5b56-aa40-2c52573ba9cf",
+                            "name": "timeout_minutes",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "30",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "0d1ba1e9-5f21-54fd-87f3-a2b995966f73",
+                            "name": "include_console",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "false",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "a8d3ad10-519b-587e-a01f-29426daed537",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "f2c532dd-3d2d-58a3-9a0d-89c8ac55138b",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_vty_exec_timeout.yml\",\n    {\n        \"vty_range\": lvi.get(\"vty_range\", default=\"0 15\"),\n        \"timeout_minutes\": lvi.get(\"timeout_minutes\", default=\"30\"),\n        \"include_console\": lvi.get(\"include_console\", default=\"false\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "84e12148-4242-53c0-bcac-f76fd2c8d705",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Set the idle session timeout on the VTY lines (Cisco IOS / IOS-XE)<br>Sets `exec-timeout &lt;minutes&gt; 0` on the VTY lines (and the console, with include_console=true), so idle sessions are logged out.<br>Ansible playbook:<br>• cisco_ios_vty_exec_timeout.yml<br>Inputs:<br>• vty_range<br>• timeout_minutes<br>• include_console<br>• dry_run (true by default)<br>Returns:<br>• timeout_minutes<br>• commands</span>",
+                "plainText": "Set the idle session timeout on the VTY lines (Cisco IOS / IOS-XE)\nSets `exec-timeout <minutes> 0` on the VTY lines (and the console, with include_console=true), so idle sessions are logged out.\nAnsible playbook:\n• cisco_ios_vty_exec_timeout.yml\nInputs:\n• vty_range\n• timeout_minutes\n• include_console\n• dry_run (true by default)\nReturns:\n• timeout_minutes\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "2d7b5185-5890-59ae-b9f7-4bc1cdab613c",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "95a993f3-a0b6-51ad-b999-cebd49192c0b",
+            "versionId": 900,
+            "fromNode": "74219250-26d0-57c1-bd49-509b1f7936af",
+            "fromHandle": "device",
+            "toNode": "f2c532dd-3d2d-58a3-9a0d-89c8ac55138b",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "eebf0ad1-fb03-5edf-bdae-76d3ed06270d",
+            "versionId": 900,
+            "fromNode": "f2c532dd-3d2d-58a3-9a0d-89c8ac55138b",
+            "fromHandle": "output",
+            "toNode": "2d7b5185-5890-59ae-b9f7-4bc1cdab613c",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

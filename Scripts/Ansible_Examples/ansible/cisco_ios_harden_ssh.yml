@@ -1,0 +1,40 @@
+---
+# Harden SSH and login (Cisco IOS / IOS-XE)
+#
+# Requires SSH version 2, shortens the SSH negotiation timeout, limits
+# authentication retries, and blocks logins for block_seconds after
+# max_failures failures within window_seconds (brute-force protection).
+- name: Harden SSH
+  hosts: all
+  gather_facts: false
+  vars:
+    ssh_timeout_seconds: "60"
+    ssh_retries: "3"
+    block_seconds: "120"
+    max_failures: "5"
+    window_seconds: "60"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - ssh_timeout_seconds | int >= 10 and ssh_timeout_seconds | int <= 120
+          - ssh_retries | int >= 1 and ssh_retries | int <= 5
+        fail_msg: Needs a Cisco IOS or IOS-XE device, ssh_timeout_seconds (10-120) and ssh_retries (1-5)
+        quiet: true
+
+    - name: Apply the settings
+      cisco.ios.ios_config:
+        lines:
+          - ip ssh version 2
+          - ip ssh time-out {{ ssh_timeout_seconds | int }}
+          - ip ssh authentication-retries {{ ssh_retries | int }}
+          - login block-for {{ block_seconds | int }} attempts {{ max_failures | int }} within {{ window_seconds | int }}
+          - login on-failure log
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          commands: "{{ config.commands | default([]) }}"

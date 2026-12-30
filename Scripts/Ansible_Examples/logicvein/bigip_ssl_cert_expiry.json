@@ -1,0 +1,368 @@
+{
+    "versionId": -2,
+    "visualScriptId": "ede776dc-5728-5197-812c-d3660a8098e5",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - F5 BIG-IP - Check SSL certificate expiry",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Find SSL certificates that expire soon (F5 BIG-IP)",
+    "nodes": [
+        {
+            "nodeId": "c8357be4-626b-5858-80f1-c487bca226f1",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "warn_days": {
+                                "value": "30"
+                            },
+                            "ignore_certs": {
+                                "value": "ca-bundle.crt,f5-ca-bundle.crt,f5-irule.crt"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "8b8edb99-c35d-5f77-8318-b4d9020a40de",
+                            "name": "warn_days",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "30",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "eab7cdd6-f268-57ad-8477-e177ec43c180",
+                            "name": "ignore_certs",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "ca-bundle.crt,f5-ca-bundle.crt,f5-irule.crt",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "087b618f-cd03-5efe-93b9-1afda1557a23",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"bigip_ssl_cert_expiry.yml\",\n    {\n        \"warn_days\": lvi.get(\"warn_days\", default=\"30\"),\n        \"ignore_certs\": lvi.get(\"ignore_certs\", default=\"ca-bundle.crt,f5-ca-bundle.crt,f5-irule.crt\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "f0f32934-5d0f-5b06-898c-1aa344d55a69",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Find SSL certificates that expire soon (F5 BIG-IP)<br>Flags each certificate in the /Common partition that has expired or expires within warn_days, so it can be renewed before a virtual server serving it breaks. ignore_certs (comma-separated) skips the CA bundles that ship with the system.<br>Ansible playbook:<br>• bigip_ssl_cert_expiry.yml<br>Inputs:<br>• warn_days<br>• ignore_certs<br>Returns:<br>• compliant<br>• violations<br>• certificates<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Find SSL certificates that expire soon (F5 BIG-IP)\nFlags each certificate in the /Common partition that has expired or expires within warn_days, so it can be renewed before a virtual server serving it breaks. ignore_certs (comma-separated) skips the CA bundles that ship with the system.\nAnsible playbook:\n• bigip_ssl_cert_expiry.yml\nInputs:\n• warn_days\n• ignore_certs\nReturns:\n• compliant\n• violations\n• certificates\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d9182bb3-faa4-5902-92a0-0be97ed955c5",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "8b067ea5-b5b4-54eb-a858-4c559d669daa",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Check SSL certificate expiry: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "4aabd676-208b-5823-8db4-a3668a42ec01",
+            "versionId": 900,
+            "fromNode": "c8357be4-626b-5858-80f1-c487bca226f1",
+            "fromHandle": "device",
+            "toNode": "087b618f-cd03-5efe-93b9-1afda1557a23",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "da959017-b5f8-52bc-b9e8-c10ecce4138a",
+            "versionId": 900,
+            "fromNode": "087b618f-cd03-5efe-93b9-1afda1557a23",
+            "fromHandle": "output",
+            "toNode": "d9182bb3-faa4-5902-92a0-0be97ed955c5",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "7b190d0b-82c9-55ff-8be3-2b9a00b8595a",
+            "versionId": 900,
+            "fromNode": "d9182bb3-faa4-5902-92a0-0be97ed955c5",
+            "fromHandle": "matches",
+            "toNode": "8b067ea5-b5b4-54eb-a858-4c559d669daa",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

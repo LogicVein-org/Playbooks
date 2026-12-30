@@ -1,0 +1,51 @@
+---
+# Make the NTP servers exactly a given list (Arista EOS)
+#
+# Adds each server in ntp_servers (comma-separated) that is missing and
+# removes the others; set vrf to reach them through a management VRF.
+- name: Set the NTP servers
+  hosts: all
+  gather_facts: false
+  vars:
+    ntp_servers: 10.50.10.1,10.50.10.2
+    vrf: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'eos'
+          - ntp_servers | length > 0
+        fail_msg: Needs an Arista EOS device, and ntp_servers
+        quiet: true
+
+    - name: Get the NTP servers
+      arista.eos.eos_command:
+        commands: show running-config section ntp
+      register: show
+      check_mode: false
+
+    - name: Work out the changes
+      ansible.builtin.set_fact:
+        wanted: "{{ ntp_servers.split(',') | map('trim') | reject('equalto', '') | list }}"
+        current_lines: "{{ show.stdout[0].splitlines() | map('trim') | select('match', 'ntp server ') | list }}"
+
+    - name: Change the servers
+      arista.eos.eos_config:
+        lines: "{{ changes }}"
+        match: none
+        save_when: changed
+      register: config
+      when: changes | length > 0
+      vars:
+        changes: >-
+          {{ current_lines | reject('search', '\s(' ~ (wanted | map('regex_escape') | join('|')) ~ ')(\s|$)')
+          | map('regex_replace', '^', 'no ') | list
+          + wanted | reject('in', current_lines | map('regex_findall', 'ntp server (?:vrf \S+ )?(\S+)') | map('first') | list)
+          | map('regex_replace', '^', 'ntp server ' ~ (('vrf ' ~ vrf ~ ' ') if vrf else '')) | list }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          ntp_servers: "{{ wanted }}"
+          servers_before: "{{ current_lines }}"
+          commands: "{{ config.commands | default([]) }}"

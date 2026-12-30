@@ -1,0 +1,45 @@
+---
+# Drain or restore OSPF traffic through this router (Cisco IOS / IOS-XE)
+#
+# operation=drain sets `max-metric router-lsa` in every OSPF process, so other
+# routers stop sending transit traffic through this one before maintenance;
+# operation=restore removes it.
+- name: Set or clear OSPF max-metric
+  hosts: all
+  gather_facts: false
+  vars:
+    operation: drain
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - operation in ['drain', 'restore']
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and operation drain or restore
+        quiet: true
+
+    - name: Get the OSPF processes
+      cisco.ios.ios_command:
+        commands: show running-config | include ^router ospf
+      register: show
+      check_mode: false
+
+    - name: Change each process
+      cisco.ios.ios_config:
+        parents: "{{ item }}"
+        lines:
+          - "{{ ('no ' if operation == 'restore' else '') ~ 'max-metric router-lsa' }}"
+        match: none
+      loop: "{{ show.stdout[0].splitlines() | map('trim') | select('match', 'router ospf \\d+') | list }}"
+      register: config
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          operation: "{{ operation }}"
+          processes: "{{ show.stdout[0].splitlines() | map('trim') | select('match', 'router ospf \\d+') | list }}"

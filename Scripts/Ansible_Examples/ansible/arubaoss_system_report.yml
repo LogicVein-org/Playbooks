@@ -1,0 +1,41 @@
+---
+# Report the system (ArubaOS-Switch / HP ProCurve)
+#
+# Reads the name, location, model, serial number, software and ROM
+# versions, uptime, CPU use and free memory from show system and show
+# modules.
+- name: Report the system
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'arubaoss'
+        fail_msg: Needs an ArubaOS-Switch (ProCurve) device
+        quiet: true
+
+    - name: Get the system and module information
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop:
+        - show system
+        - show modules
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ system | regex_findall('System Name\\s*:\\s*(\\S.*?)\\s*$', multiline=True) | first | default('') }}"
+          location: "{{ system | regex_findall('System Location\\s*: *(\\S.*?)? *$', multiline=True) | first | default('') }}"
+          model: "{{ modules | regex_findall('Chassis:\\s*(\\S.*?)\\s+Serial') | first | default('') }}"
+          serial: "{{ system | regex_findall('Serial Number\\s*:\\s*(\\S+)') | first | default('') }}"
+          software: "{{ system | regex_findall('Software revision\\s*:\\s*(\\S+)') | first | default('') }}"
+          rom: "{{ system | regex_findall('ROM Version\\s*:\\s*(\\S+)') | first | default('') }}"
+          uptime: "{{ system | regex_findall('Up Time\\s*:\\s*(\\S+(?: \\S+)*)') | first | default('') }}"
+          cpu_percent: "{{ system | regex_findall('CPU Util \\(%\\)\\s*:\\s*(\\d+)') | first | default('') }}"
+          memory_free_percent: "{{ (100 * (free | int) / (total | int)) | round(1) if total | int > 0 else '' }}"
+      vars:
+        system: "{{ show.results[0].stdout }}"
+        modules: "{{ show.results[1].stdout }}"
+        total: "{{ system | regex_findall('Total\\s*:\\s*([\\d,]+)') | first | default('0') | replace(',', '') | int }}"
+        free: "{{ system | regex_findall('Free\\s*:\\s*([\\d,]+)') | first | default('0') | replace(',', '') | int }}"

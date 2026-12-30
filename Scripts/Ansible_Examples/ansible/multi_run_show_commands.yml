@@ -1,0 +1,45 @@
+---
+# Run show commands and return their output (any supported platform)
+#
+# Runs each command in show_commands (comma-separated) and returns the
+# outputs, keyed by command. Only read-only commands are accepted (`show`,
+# or RouterOS `print` / `export`), so this is safe to hand to people who
+# need visibility without change rights. A failing command is reported, not
+# fatal.
+- name: Run show commands
+  hosts: all
+  gather_facts: false
+  vars:
+    show_commands: show version
+  tasks:
+    - name: Parse the commands
+      ansible.builtin.set_fact:
+        command_list: "{{ show_commands.split(',') | map('trim') | reject('equalto', '') | list }}"
+
+    - name: Check the inputs
+      ansible.builtin.assert:
+        that:
+          - command_list | length > 0
+          - command_list | reject('match', '(show |/\S.* (print|export)(\s|$))') | list | length == 0
+          - command_list | select('search', '[;\r\n]') | list | length == 0
+        fail_msg: show_commands must be comma-separated read-only commands (show ..., or RouterOS /... print)
+        quiet: true
+
+    - name: Run each command
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop: "{{ command_list }}"
+      register: run
+      failed_when: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          platform: "{{ ansible_network_os.split('.')[-1] }}"
+          outputs: >-
+            {%- set ns = namespace(d={}) -%}
+            {%- for r in run.results -%}
+            {%- set ns.d = ns.d | combine({r.item: r.stdout if r.stdout is defined else 'ERROR: ' ~ r.msg | default('')}) -%}
+            {%- endfor -%}
+            {{ ns.d }}
+          failed_commands: "{{ run.results | rejectattr('stdout', 'defined') | map(attribute='item') | list }}"

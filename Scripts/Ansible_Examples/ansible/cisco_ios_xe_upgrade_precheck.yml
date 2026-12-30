@@ -1,0 +1,66 @@
+---
+# Check a Catalyst switch is ready for an IOS-XE upgrade (Cisco IOS-XE)
+#
+# The checks the LogicVein upgrade Playbooks make before installing, in one
+# run: the current version isn't already the target, the switch boots in
+# INSTALL mode from packages.conf with manual boot off, the image is in
+# flash, and there is room left. With check_image=false it doesn't look for
+# the image: the complete OS upgrade Playbook runs it that way before
+# uploading the image. Each problem is a violation; compliant means ready
+# to upgrade. Verify the image's checksum with
+# cisco_ios_verify_image_md5.yml.
+- name: Check readiness for an IOS-XE upgrade
+  hosts: all
+  gather_facts: false
+  vars:
+    target_version: 17.12.04
+    image_file: cat9k_iosxe.17.12.04.SPA.bin
+    min_free_mb: "1000"
+    check_image: "true"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - target_version | length > 0
+          - image_file | length > 0
+        fail_msg: Needs a Cisco IOS-XE device, target_version and image_file
+        quiet: true
+
+    - name: Get the version, boot settings and flash contents
+      cisco.ios.ios_command:
+        commands:
+          - show version
+          - show boot
+          - "dir flash:"
+      register: show
+
+    - name: Read the current state
+      ansible.builtin.set_fact:
+        current_version: "{{ show.stdout[0] | regex_findall('Version ([\\w.()]+)') | first | default('unknown') }}"
+        install_mode: "{{ show.stdout[0] is search('(?m)\\sINSTALL\\s*$') }}"
+        boot_variable: "{{ show.stdout[1] | regex_findall('BOOT variable\\s*=\\s*([^;\\s]*)') | first | default('') }}"
+        manual_boot: "{{ show.stdout[1] | regex_findall('Manual Boot\\s*=\\s*(\\S+)') | first | default('') }}"
+        image_present: "{{ show.stdout[2] is search('\\s' ~ (image_file.split(':')[-1].split('/')[-1] | regex_escape) ~ '\\s*$', multiline=true) }}"
+        free_mb: "{{ ((show.stdout[2] | regex_findall('(\\d+) bytes free') | first | default(0) | int) / 1048576) | int }}"
+
+    - name: List the problems
+      ansible.builtin.set_fact:
+        problems: >-
+          {{ (['Already running ' ~ target_version] if current_version == target_version else [])
+          + ([] if install_mode else ['Not booted in INSTALL mode'])
+          + ([] if boot_variable is search('packages.conf') else ['Boot variable is ' ~ (boot_variable or 'empty') ~ ', not packages.conf'])
+          + ([] if manual_boot | lower == 'no' else ['Manual boot is ' ~ (manual_boot or 'unknown') ~ ', not no'])
+          + ([image_file ~ ' is not in flash'] if check_image | bool and not image_present else [])
+          + ([] if free_mb | int >= min_free_mb | int else ['Only ' ~ free_mb ~ ' MB free in flash'])
+          }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          current_version: "{{ current_version }}"
+          target_version: "{{ target_version }}"
+          boot_variable: "{{ boot_variable }}"
+          free_mb: "{{ free_mb | int }}"

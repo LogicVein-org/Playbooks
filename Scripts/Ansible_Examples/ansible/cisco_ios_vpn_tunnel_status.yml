@@ -1,0 +1,40 @@
+---
+# Report IPsec VPN tunnel status (Cisco IOS / IOS-XE)
+#
+# Lists each crypto session's peer and status from `show crypto session`;
+# sessions that aren't UP-ACTIVE are flagged as violations, so the LogicVein
+# Playbook can raise them.
+- name: Report VPN tunnel status
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the crypto sessions
+      cisco.ios.ios_command:
+        commands: show crypto session
+      register: show
+
+    - name: Read the sessions
+      ansible.builtin.set_fact:
+        sessions: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for block in show.stdout[0].split('Interface: ')[1:] -%}
+          {%- set ns.rows = ns.rows + [{'interface': block.split()[0],
+          'peer': block | regex_findall('Peer: (\S+)') | first | default(''),
+          'status': block | regex_findall('Session status: (\S+)') | first | default('')}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ sessions | rejectattr('status', 'equalto', 'UP-ACTIVE') | list | length == 0 }}"
+          violations: >-
+            {{ sessions | rejectattr('status', 'equalto', 'UP-ACTIVE')
+            | map(attribute='peer') | map('regex_replace', '$', ' tunnel is not UP-ACTIVE') | list }}
+          sessions: "{{ sessions }}"

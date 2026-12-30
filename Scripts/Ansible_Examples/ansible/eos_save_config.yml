@@ -1,0 +1,37 @@
+---
+# Save the running configuration if it has unsaved changes (Arista EOS)
+#
+# Compares running and startup configuration (`show running-config diffs`)
+# and writes memory only if they differ.
+- name: Save the configuration
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'eos'
+        fail_msg: Needs an Arista EOS device
+        quiet: true
+
+    - name: Compare running and startup
+      arista.eos.eos_command:
+        commands: show running-config diffs
+      register: config_diff
+      check_mode: false
+
+    - name: Read the differences
+      ansible.builtin.set_fact:
+        differences: "{{ config_diff.stdout[0].splitlines() | select('match', '[-+][^-+]') | list }}"
+
+    - name: Save
+      arista.eos.eos_command:
+        commands: write memory
+      register: save
+      when: differences | length > 0 and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          had_unsaved_changes: "{{ differences | length > 0 }}"
+          unsaved_lines: "{{ differences }}"
+          saved: "{{ save is not skipped }}"

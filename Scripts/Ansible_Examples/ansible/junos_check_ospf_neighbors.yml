@@ -1,0 +1,44 @@
+---
+# Check OSPF adjacencies (Juniper Junos)
+#
+# Flags each OSPF neighbor that isn't Full, and a neighbor count below
+# min_neighbors.
+- name: Check OSPF neighbors
+  hosts: all
+  gather_facts: false
+  vars:
+    min_neighbors: "1"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'junos'
+        fail_msg: Needs a Juniper Junos device
+        quiet: true
+
+    - name: Get the OSPF neighbors
+      juniper.device.junos_command:
+        commands: show ospf neighbor
+      register: show
+
+    - name: Read the neighbors
+      ansible.builtin.set_fact:
+        neighbors: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for address, iface, state, rid in show.stdout[0]
+          | regex_findall('(?m)^(\d+\.\d+\.\d+\.\d+)\s+(\S+)\s+(\S+)\s+(\d+\.\d+\.\d+\.\d+)\s+\d+\s+\d+') -%}
+          {%- set ns.rows = ns.rows + [{'address': address, 'interface': iface, 'state': state, 'router_id': rid}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          neighbors: "{{ neighbors }}"
+      vars:
+        problems: >-
+          {{ neighbors | rejectattr('state', 'equalto', 'Full') | map(attribute='router_id')
+          | map('regex_replace', '$', ' is not Full') | list
+          + ([neighbors | length ~ ' OSPF neighbors, expected at least ' ~ min_neighbors]
+             if neighbors | length < min_neighbors | int else []) }}

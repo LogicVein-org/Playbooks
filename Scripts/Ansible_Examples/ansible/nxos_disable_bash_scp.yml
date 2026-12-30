@@ -1,0 +1,43 @@
+---
+# Turn off the Bash shell and SCP server features (Cisco NX-OS)
+#
+# Disables `feature bash-shell` and `feature scp-server` where they are on,
+# and saves the configuration. Features already off are left alone, so a
+# compliant switch reports no change.
+- name: Disable the Bash shell and SCP server
+  hosts: all
+  gather_facts: false
+  vars:
+    features: bash-shell,scp-server
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'nxos'
+        fail_msg: Needs a Cisco NX-OS device
+        quiet: true
+
+    - name: Get the features
+      cisco.nxos.nxos_command:
+        commands: show running-config | include ^feature
+      register: show_features
+      check_mode: false
+
+    - name: Find the features that are on
+      ansible.builtin.set_fact:
+        enabled_features: >-
+          {{ show_features.stdout[0] | regex_findall('(?m)^feature (\S+)')
+          | select('in', features.split(',') | map('trim') | list) | list }}
+
+    - name: Turn them off
+      cisco.nxos.nxos_config:
+        lines: "{{ enabled_features | map('regex_replace', '^', 'no feature ') | list }}"
+        match: none
+        save_when: changed
+      register: config
+      when: enabled_features | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          features_disabled: "{{ enabled_features }}"
+          commands: "{{ config.commands | default([]) }}"

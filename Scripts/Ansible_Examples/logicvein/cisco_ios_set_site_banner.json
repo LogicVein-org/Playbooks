@@ -1,0 +1,432 @@
+{
+    "versionId": -2,
+    "visualScriptId": "9288a435-d146-55f6-9fef-44e480d86c63",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Set a site banner",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Set a login banner built from site details (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "b1d4997c-0798-5cf3-9ad0-9339d5aa6e95",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "warning": {
+                                "value": "UNAUTHORIZED ACCESS PROHIBITED"
+                            },
+                            "agency": {
+                                "value": "INFORMATION TECHNOLOGY AGENCY"
+                            },
+                            "street": {
+                                "value": "202 N. Main St."
+                            },
+                            "city": {
+                                "value": "Los Angeles, CA"
+                            },
+                            "floor": {
+                                "value": "12th Floor"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "4d79c3a5-6ce4-5517-8abd-5bde27848ab9",
+                            "name": "warning",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "UNAUTHORIZED ACCESS PROHIBITED",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "50cc7aec-4274-5b14-ab6e-5ca9414d98bd",
+                            "name": "agency",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "INFORMATION TECHNOLOGY AGENCY",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "7e70b9a4-dd83-5ff5-bab5-93836fd03d83",
+                            "name": "street",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "202 N. Main St.",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "b579fc25-a059-54e6-80ef-e1ee0f61f598",
+                            "name": "city",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "Los Angeles, CA",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "a8f670e5-bb67-524d-8959-1b390da0b3d7",
+                            "name": "floor",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "12th Floor",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "1b486553-b929-57c8-9eb5-8fb88342ce49",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "9f6f430f-e3d7-5a97-919a-e8de450d4809",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_set_site_banner.yml\",\n    {\n        \"warning\": lvi.get(\"warning\", default=\"UNAUTHORIZED ACCESS PROHIBITED\"),\n        \"agency\": lvi.get(\"agency\", default=\"INFORMATION TECHNOLOGY AGENCY\"),\n        \"street\": lvi.get(\"street\", default=\"202 N. Main St.\"),\n        \"city\": lvi.get(\"city\", default=\"Los Angeles, CA\"),\n        \"floor\": lvi.get(\"floor\", default=\"12th Floor\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "c27ea49d-83f9-57d4-a61a-25eed52e8a7e",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Set a login banner built from site details (Cisco IOS / IOS-XE)<br>Builds the MOTD banner from a warning line and the site's address, as the \"Add Banner with variables\" Playbooks do, and returns the street so the LogicVein Playbook can also store it in a custom field.<br>Ansible playbook:<br>• cisco_ios_set_site_banner.yml<br>Inputs:<br>• warning<br>• agency<br>• street<br>• city<br>• floor<br>• dry_run (true by default)<br>Returns:<br>• banner_lines<br>• street<br>• commands</span>",
+                "plainText": "Set a login banner built from site details (Cisco IOS / IOS-XE)\nBuilds the MOTD banner from a warning line and the site's address, as the \"Add Banner with variables\" Playbooks do, and returns the street so the LogicVein Playbook can also store it in a custom field.\nAnsible playbook:\n• cisco_ios_set_site_banner.yml\nInputs:\n• warning\n• agency\n• street\n• city\n• floor\n• dry_run (true by default)\nReturns:\n• banner_lines\n• street\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "1a53e5f5-363d-5f61-b472-dc3ce19de956",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "6cdfd210-c82d-580a-b221-d91d0089a976",
+            "versionId": 900,
+            "type": "update_custom",
+            "alias": "Set Custom Fields",
+            "nodeConfig": {
+                "fields": [
+                    "{street}",
+                    null,
+                    null,
+                    null,
+                    null
+                ]
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 340,
+                "data": {
+                    "name": "update_custom",
+                    "config": {
+                        "fields": {
+                            "type": "List"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "input",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None",
+                            "description": "Devices to update fields."
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "next",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": "",
+                            "description": "Devices with updated custom fields.",
+                            "emittedVariables": []
+                        }
+                    ],
+                    "category": "Output",
+                    "description": "Bulk-updates device custom fields via template expressions.",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "a7571f9e-3ba7-575b-b2d2-aefd99accf2f",
+            "versionId": 900,
+            "fromNode": "b1d4997c-0798-5cf3-9ad0-9339d5aa6e95",
+            "fromHandle": "device",
+            "toNode": "9f6f430f-e3d7-5a97-919a-e8de450d4809",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "d19618ad-958c-518c-bb2e-6de8d3d60d54",
+            "versionId": 900,
+            "fromNode": "9f6f430f-e3d7-5a97-919a-e8de450d4809",
+            "fromHandle": "output",
+            "toNode": "1a53e5f5-363d-5f61-b472-dc3ce19de956",
+            "toHandle": "device"
+        },
+        {
+            "edgeId": "0eebc840-8933-54b4-bce1-70260b17d482",
+            "versionId": 900,
+            "fromNode": "9f6f430f-e3d7-5a97-919a-e8de450d4809",
+            "fromHandle": "output",
+            "toNode": "6cdfd210-c82d-580a-b221-d91d0089a976",
+            "toHandle": "input"
+        }
+    ],
+    "canUserEdit": true
+}

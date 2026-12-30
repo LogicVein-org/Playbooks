@@ -1,0 +1,348 @@
+{
+    "versionId": -2,
+    "visualScriptId": "181055a9-12e0-5679-b3dd-f4e47aca5ad6",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - EXOS - Create a VLAN",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Create a VLAN and add ports (Extreme Networks EXOS)",
+    "nodes": [
+        {
+            "nodeId": "ee60ab11-7f6b-56e1-878a-32d610c6db56",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "vlan": {
+                                "value": ""
+                            },
+                            "vlan_name": {
+                                "value": ""
+                            },
+                            "untagged_ports": {
+                                "value": ""
+                            },
+                            "tagged_ports": {
+                                "value": ""
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "c77f1a2e-9e72-5f14-a55a-643c011613e1",
+                            "name": "vlan",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "58dee045-c519-5286-a018-88d6af3ff7d1",
+                            "name": "vlan_name",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "b67a5ac0-2c59-5965-951c-3e253ae654f3",
+                            "name": "untagged_ports",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "5632e256-1bba-5958-b11a-f99d47588f36",
+                            "name": "tagged_ports",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "92525606-bdb1-5cc5-abd3-5a849c596a8b",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "1bc00248-4cbd-515c-9451-da47f9d371d5",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"exos_create_vlan.yml\",\n    {\n        \"vlan\": lvi.get(\"vlan\", default=\"\"),\n        \"vlan_name\": lvi.get(\"vlan_name\", default=\"\"),\n        \"untagged_ports\": lvi.get(\"untagged_ports\", default=\"\"),\n        \"tagged_ports\": lvi.get(\"tagged_ports\", default=\"\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "6c2eac54-0e98-5ac4-8b52-6b7f62bb6d86",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Create a VLAN and add ports (Extreme Networks EXOS)<br>Creates VLAN vlan_name with tag vlan if it doesn't exist, adds untagged_ports and tagged_ports (port lists such as 1-4,7 or 1:5; either may be empty), and saves the configuration. An untagged port must first leave the VLAN it is untagged in (usually Default): configure vlan Default delete ports &lt;ports&gt;.<br>Ansible playbook:<br>• exos_create_vlan.yml<br>Inputs:<br>• vlan (required)<br>• vlan_name (required)<br>• untagged_ports (required)<br>• tagged_ports (required)<br>• dry_run (true by default)<br>Returns:<br>• vlan<br>• created<br>• commands</span>",
+                "plainText": "Create a VLAN and add ports (Extreme Networks EXOS)\nCreates VLAN vlan_name with tag vlan if it doesn't exist, adds untagged_ports and tagged_ports (port lists such as 1-4,7 or 1:5; either may be empty), and saves the configuration. An untagged port must first leave the VLAN it is untagged in (usually Default): configure vlan Default delete ports <ports>.\nAnsible playbook:\n• exos_create_vlan.yml\nInputs:\n• vlan (required)\n• vlan_name (required)\n• untagged_ports (required)\n• tagged_ports (required)\n• dry_run (true by default)\nReturns:\n• vlan\n• created\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "eb20435d-5da8-5b58-96a5-9c9e150c90f1",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "5c18ee43-43b3-5b13-b7aa-ede75a0e6096",
+            "versionId": 900,
+            "fromNode": "ee60ab11-7f6b-56e1-878a-32d610c6db56",
+            "fromHandle": "device",
+            "toNode": "1bc00248-4cbd-515c-9451-da47f9d371d5",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "9bf35e42-768d-5762-a487-6c4c24fb64ff",
+            "versionId": 900,
+            "fromNode": "1bc00248-4cbd-515c-9451-da47f9d371d5",
+            "fromHandle": "output",
+            "toNode": "eb20435d-5da8-5b58-96a5-9c9e150c90f1",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

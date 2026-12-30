@@ -1,0 +1,50 @@
+---
+# Check the VTY lines' security (Cisco IOS / IOS-XE)
+#
+# For every `line vty` block: SSH only (no Telnet), an inbound access-class,
+# and an exec-timeout of at most max_timeout_minutes (0 0, never, fails).
+- name: Check VTY security
+  hosts: all
+  gather_facts: false
+  vars:
+    max_timeout_minutes: "15"
+    require_access_class: "true"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the VTY configuration
+      cisco.ios.ios_command:
+        commands: show running-config | section ^line vty
+      register: show
+
+    - name: Split it into line blocks
+      ansible.builtin.set_fact:
+        blocks: "{{ ('\n' ~ show.stdout[0]).split('\nline ')[1:] }}"
+
+    - name: Check each block
+      ansible.builtin.set_fact:
+        problems: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for b in blocks -%}
+          {%- set name = 'line ' ~ b.splitlines()[0] -%}
+          {%- set transport = b | regex_findall('transport input (.+)') | first | default('(default)') -%}
+          {%- if transport | trim != 'ssh' -%}{%- set ns.rows = ns.rows + [name ~ ': transport input is ' ~ transport | trim] -%}{%- endif -%}
+          {%- if require_access_class | bool and b is not search('access-class \S+ in') -%}
+          {%- set ns.rows = ns.rows + [name ~ ': no inbound access-class'] -%}{%- endif -%}
+          {%- set t = b | regex_findall('exec-timeout (\d+)(?: (\d+))?') -%}
+          {%- set minutes = (t[0][0] | int + (t[0][1] | int > 0) | int) if t else 10 -%}
+          {%- if (t and t[0][0] | int == 0 and t[0][1] | int == 0) or minutes > max_timeout_minutes | int -%}
+          {%- set ns.rows = ns.rows + [name ~ ': exec-timeout is ' ~ ((t[0] | join(' ')) if t else '10 (default)')] -%}{%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          vty_blocks: "{{ blocks | map('split', '\n') | map('first') | map('regex_replace', '^', 'line ') | list }}"

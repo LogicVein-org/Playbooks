@@ -1,0 +1,394 @@
+{
+    "versionId": -2,
+    "visualScriptId": "10058651-4f51-5391-8c6f-cdcf4db74d8e",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Check readiness for an IOS-XE upgrade",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Check a Catalyst switch is ready for an IOS-XE upgrade (Cisco IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "7c880e56-5952-55c8-8bdc-36ffce77f3b2",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "target_version": {
+                                "value": "17.12.04"
+                            },
+                            "image_file": {
+                                "value": "cat9k_iosxe.17.12.04.SPA.bin"
+                            },
+                            "min_free_mb": {
+                                "value": "1000"
+                            },
+                            "check_image": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "d56e057a-9665-54c3-b6b1-d5a31c013a42",
+                            "name": "target_version",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "17.12.04",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "40f7493f-51d0-5aa5-9c31-71ff8b42f594",
+                            "name": "image_file",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "cat9k_iosxe.17.12.04.SPA.bin",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "de048bef-3d58-59ac-99d0-304ed9c7624b",
+                            "name": "min_free_mb",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "1000",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "e5b9399a-bf40-5bba-b998-90963b25c242",
+                            "name": "check_image",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "887d6bc6-d8c5-5b00-b75b-e91c6840d19e",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_xe_upgrade_precheck.yml\",\n    {\n        \"target_version\": lvi.get(\"target_version\", default=\"17.12.04\"),\n        \"image_file\": lvi.get(\"image_file\", default=\"cat9k_iosxe.17.12.04.SPA.bin\"),\n        \"min_free_mb\": lvi.get(\"min_free_mb\", default=\"1000\"),\n        \"check_image\": lvi.get(\"check_image\", default=\"true\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d95091c2-63d6-5440-a283-c2790554ca89",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Check a Catalyst switch is ready for an IOS-XE upgrade (Cisco IOS-XE)<br>The checks the LogicVein upgrade Playbooks make before installing, in one run: the current version isn't already the target, the switch boots in INSTALL mode from packages.conf with manual boot off, the image is in flash, and there is room left. With check_image=false it doesn't look for the image: the complete OS upgrade Playbook runs it that way before uploading the image. Each problem is a violation; compliant means ready to upgrade. Verify the image's checksum with cisco_ios_verify_image_md5.yml.<br>Ansible playbook:<br>• cisco_ios_xe_upgrade_precheck.yml<br>Inputs:<br>• target_version<br>• image_file<br>• min_free_mb<br>• check_image<br>Returns:<br>• compliant<br>• violations<br>• current_version<br>• target_version<br>• boot_variable<br>• free_mb<br>When compliant is false, raises a compliance violation.</span>",
+                "plainText": "Check a Catalyst switch is ready for an IOS-XE upgrade (Cisco IOS-XE)\nThe checks the LogicVein upgrade Playbooks make before installing, in one run: the current version isn't already the target, the switch boots in INSTALL mode from packages.conf with manual boot off, the image is in flash, and there is room left. With check_image=false it doesn't look for the image: the complete OS upgrade Playbook runs it that way before uploading the image. Each problem is a violation; compliant means ready to upgrade. Verify the image's checksum with cisco_ios_verify_image_md5.yml.\nAnsible playbook:\n• cisco_ios_xe_upgrade_precheck.yml\nInputs:\n• target_version\n• image_file\n• min_free_mb\n• check_image\nReturns:\n• compliant\n• violations\n• current_version\n• target_version\n• boot_variable\n• free_mb\nWhen compliant is false, raises a compliance violation."
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "1b54cc9b-adb9-5e8d-bfb2-822dae5d1621",
+            "versionId": 900,
+            "type": "regex_match",
+            "alias": "Not Compliant?",
+            "nodeConfig": {
+                "regex": "(?i)^false$",
+                "template": "{compliant}",
+                "partialMatch": true
+            },
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "regex_match",
+                    "config": {
+                        "regex": {
+                            "type": "String"
+                        },
+                        "template": {
+                            "type": "String"
+                        },
+                        "partialMatch": {
+                            "type": "Boolean"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "textToValidate",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "MatchOutputPreviousNode"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "nonMatches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "matches",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        },
+                        {
+                            "name": "eachMatch",
+                            "tags": [],
+                            "type": "Any",
+                            "typeInference": "MatchInputType",
+                            "typeInferenceMatchName": "textToValidate"
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "4d9143f8-3502-5a6b-826b-d94380127ecf",
+            "versionId": 900,
+            "type": "raise_compliance_violation",
+            "alias": "Raise Violation",
+            "nodeConfig": {
+                "severity": 2,
+                "template": "Check readiness for an IOS-XE upgrade: {violations}"
+            },
+            "nodeProperties": {
+                "x": 1150,
+                "y": 200,
+                "data": {
+                    "name": "raise_compliance_violation",
+                    "config": {
+                        "severity": {
+                            "type": "Int"
+                        },
+                        "template": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "raiseViolation",
+                            "type": "Model",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": true,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "e36e012c-c647-56ff-9d9b-bca87cc423d8",
+            "versionId": 900,
+            "fromNode": "7c880e56-5952-55c8-8bdc-36ffce77f3b2",
+            "fromHandle": "device",
+            "toNode": "887d6bc6-d8c5-5b00-b75b-e91c6840d19e",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "64f93eef-2752-5186-84b1-d39dc215d54d",
+            "versionId": 900,
+            "fromNode": "887d6bc6-d8c5-5b00-b75b-e91c6840d19e",
+            "fromHandle": "output",
+            "toNode": "1b54cc9b-adb9-5e8d-bfb2-822dae5d1621",
+            "toHandle": "textToValidate"
+        },
+        {
+            "edgeId": "5116470c-3649-503b-9c2a-5be170e1dfed",
+            "versionId": 900,
+            "fromNode": "1b54cc9b-adb9-5e8d-bfb2-822dae5d1621",
+            "fromHandle": "matches",
+            "toNode": "4d9143f8-3502-5a6b-826b-d94380127ecf",
+            "toHandle": "raiseViolation"
+        }
+    ],
+    "canUserEdit": true
+}

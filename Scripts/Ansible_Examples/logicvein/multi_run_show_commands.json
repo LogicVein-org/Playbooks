@@ -1,0 +1,217 @@
+{
+    "versionId": -2,
+    "visualScriptId": "a7f81001-6e2b-50be-972b-e945df486b70",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Multi-vendor - Run show commands",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Run show commands and return their output (any supported platform)",
+    "nodes": [
+        {
+            "nodeId": "32d5d1cf-f553-57ba-a51a-4d553e8e4595",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "show_commands": {
+                                "value": "show version"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "8f8b8d30-d639-53a7-98a1-9f1915ba9560",
+                            "name": "show_commands",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "show version",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "c3e830bc-c082-5a12-9838-e0829ba53874",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"multi_run_show_commands.yml\",\n    {\n        \"show_commands\": lvi.get(\"show_commands\", default=\"show version\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "56849ac3-0234-5c2d-b879-ae44d02b89b8",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Run show commands and return their output (any supported platform)<br>Runs each command in show_commands (comma-separated) and returns the outputs, keyed by command. Only read-only commands are accepted (`show`, or RouterOS `print` / `export`), so this is safe to hand to people who need visibility without change rights. A failing command is reported, not fatal.<br>Ansible playbook:<br>• multi_run_show_commands.yml<br>Inputs:<br>• show_commands<br>Returns:<br>• platform<br>• outputs<br>• failed_commands</span>",
+                "plainText": "Run show commands and return their output (any supported platform)\nRuns each command in show_commands (comma-separated) and returns the outputs, keyed by command. Only read-only commands are accepted (`show`, or RouterOS `print` / `export`), so this is safe to hand to people who need visibility without change rights. A failing command is reported, not fatal.\nAnsible playbook:\n• multi_run_show_commands.yml\nInputs:\n• show_commands\nReturns:\n• platform\n• outputs\n• failed_commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "44b9cb25-6b30-5ed8-b1ad-4ad74739bbcd",
+            "versionId": 900,
+            "fromNode": "32d5d1cf-f553-57ba-a51a-4d553e8e4595",
+            "fromHandle": "device",
+            "toNode": "c3e830bc-c082-5a12-9838-e0829ba53874",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

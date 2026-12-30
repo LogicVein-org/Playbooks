@@ -1,0 +1,39 @@
+---
+# Check the clock is synchronized to NTP (any supported platform)
+#
+# Reads the platform's NTP status and flags a device whose clock isn't
+# synchronized: logs, certificates and change records all depend on it.
+- name: Check NTP synchronization
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Pick the command and pattern for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        ntp_rules:
+          ios: {command: show ntp status, synced: 'Clock is synchronized'}
+          nxos: {command: show ntp peer-status, synced: '(?m)^\*'}
+          eos: {command: show ntp status, synced: '(?i)synchroni[sz]ed to NTP server'}
+          asa: {command: show ntp status, synced: 'Clock is synchronized'}
+          junos: {command: show ntp status, synced: 'sync_ntp|leap_none'}
+          routeros: {command: /system ntp client print, synced: 'status: synchronized'}
+
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: platform in ntp_rules
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook"
+        quiet: true
+
+    - name: Get the NTP status
+      ansible.netcommon.cli_command:
+        command: "{{ ntp_rules[platform].command }}"
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ synced }}"
+          violations: "{{ [] if synced else ['The clock is not synchronized to NTP'] }}"
+          status: "{{ show.stdout }}"
+      vars:
+        synced: "{{ show.stdout is search(ntp_rules[platform].synced) }}"

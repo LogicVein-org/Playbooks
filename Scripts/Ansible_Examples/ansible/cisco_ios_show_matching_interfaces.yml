@@ -1,0 +1,49 @@
+---
+# Show the interfaces that have given IP addresses (Cisco IOS / IOS-XE)
+#
+# Finds the interfaces whose address (from `show ip interface brief`) is one
+# of ip_addresses (comma-separated), and returns `show interfaces` for each.
+- name: Show matching interfaces
+  hosts: all
+  gather_facts: false
+  vars:
+    ip_addresses: 172.18.20.2,172.18.20.3,198.51.100.4
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - ip_addresses | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and ip_addresses
+        quiet: true
+
+    - name: Get the interface addresses
+      cisco.ios.ios_command:
+        commands: show ip interface brief
+      register: brief
+
+    - name: Find the matching interfaces
+      ansible.builtin.set_fact:
+        matches: >-
+          {{ brief.stdout[0]
+          | regex_findall('(?m)^(\S+)\s+(\d+\.\d+\.\d+\.\d+)\s+\S+\s+\S+\s+(administratively down|up|down)\s+(\S+)')
+          | selectattr(1, 'in', ip_addresses.split(',') | map('trim') | list) | list }}
+
+    - name: Show each matching interface
+      cisco.ios.ios_command:
+        commands: show interfaces {{ item[0] }}
+      loop: "{{ matches }}"
+      register: details
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          match_count: "{{ matches | length }}"
+          matches: >-
+            {%- set ns = namespace(rows=[]) -%}
+            {%- for r in details.results -%}
+            {%- set ns.rows = ns.rows + [{'interface': r.item[0], 'ip': r.item[1], 'status': r.item[2],
+            'protocol': r.item[3], 'details': r.stdout[0]}] -%}
+            {%- endfor -%}
+            {{ ns.rows }}
+          not_found: "{{ ip_addresses.split(',') | map('trim') | reject('in', matches | map(attribute=1) | list) | list }}"

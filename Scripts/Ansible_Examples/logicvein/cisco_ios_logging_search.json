@@ -1,0 +1,230 @@
+{
+    "versionId": -2,
+    "visualScriptId": "9ebb846a-fd1d-510f-8978-4714fb3c4631",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Search the log buffer",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Search the log buffer (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "c8c71669-1f12-5c42-ba6f-89057249dfe0",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "pattern": {
+                                "value": "%LINK-3-UPDOWN|%ERR-DISABLE|%SYS-5-RELOAD"
+                            },
+                            "max_lines": {
+                                "value": "200"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "3ce2167d-d101-5191-a50e-687350a2b253",
+                            "name": "pattern",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "%LINK-3-UPDOWN|%ERR-DISABLE|%SYS-5-RELOAD",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "ea4a9a5b-ef23-57e6-a820-1da617f52799",
+                            "name": "max_lines",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "200",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "fee48934-bb6c-52aa-8b23-1bf25478ed74",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_logging_search.yml\",\n    {\n        \"pattern\": lvi.get(\"pattern\", default=\"%LINK-3-UPDOWN|%ERR-DISABLE|%SYS-5-RELOAD\"),\n        \"max_lines\": lvi.get(\"max_lines\", default=\"200\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "c641590d-13f0-5de9-81fa-88817ce06e25",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Search the log buffer (Cisco IOS / IOS-XE)<br>Returns the lines of the local log buffer that match pattern (a regular expression, case-insensitive), newest last, up to max_lines; e.g. \"UPDOWN|ERR-DISABLE\" to see link and port problems.<br>Ansible playbook:<br>• cisco_ios_logging_search.yml<br>Inputs:<br>• pattern<br>• max_lines<br>Returns:<br>• match_count<br>• lines</span>",
+                "plainText": "Search the log buffer (Cisco IOS / IOS-XE)\nReturns the lines of the local log buffer that match pattern (a regular expression, case-insensitive), newest last, up to max_lines; e.g. \"UPDOWN|ERR-DISABLE\" to see link and port problems.\nAnsible playbook:\n• cisco_ios_logging_search.yml\nInputs:\n• pattern\n• max_lines\nReturns:\n• match_count\n• lines"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "0d116068-3ede-5f37-9801-113ff12a9730",
+            "versionId": 900,
+            "fromNode": "c8c71669-1f12-5c42-ba6f-89057249dfe0",
+            "fromHandle": "device",
+            "toNode": "fee48934-bb6c-52aa-8b23-1bf25478ed74",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

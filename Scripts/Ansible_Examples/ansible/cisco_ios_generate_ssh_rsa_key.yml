@@ -1,0 +1,67 @@
+---
+# Generate the SSH RSA key (Cisco IOS / IOS-XE)
+#
+# Checks that an IP domain name is set (IOS needs one to name the key) and
+# that key_size is 2048-4096, then generates the RSA key and turns on SSH
+# version 2. An existing key is kept unless replace_existing=true.
+#
+# Replacing the key changes the device's SSH host key: update the sandbox's
+# known_hosts before the next run, or Ansible refuses to connect. Large keys
+# take a while to generate on older hardware.
+- name: Generate the SSH RSA key
+  hosts: all
+  gather_facts: false
+  vars:
+    key_size: "2048"
+    replace_existing: "false"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - key_size | int >= 2048 and key_size | int <= 4096
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and key_size between 2048 and 4096
+        quiet: true
+
+    - name: Get the domain name and the current keys
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | include ^ip domain
+          - show crypto key mypubkey rsa
+          - show ip ssh
+      register: show
+      check_mode: false
+
+    - name: Read the current state
+      ansible.builtin.set_fact:
+        domain_name: "{{ show.stdout[0] | regex_findall('ip domain[ -]name (\\S+)') | first | default('') }}"
+        has_key: "{{ show.stdout[1] is search('Key name:') }}"
+        current_bits: "{{ show.stdout[2] | regex_findall('Modulus Size\\s*:\\s*(\\d+)') | first | default('unknown') }}"
+
+    - name: Refuse without a domain name
+      ansible.builtin.assert:
+        that: domain_name | length > 0
+        fail_msg: No IP domain name is set (ip domain name ...), so the RSA key can't be generated
+        quiet: true
+
+    - name: Generate the key
+      cisco.ios.ios_command:
+        commands:
+          - configure terminal
+          - command: crypto key generate rsa general-keys modulus {{ key_size | int }}
+            prompt: '\[yes/no\]'
+            answer: "yes"
+          - ip ssh version 2
+          - end
+          - write memory
+      register: generate
+      when: not ansible_check_mode and (not has_key or replace_existing | bool)
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          domain_name: "{{ domain_name }}"
+          had_key: "{{ has_key }}"
+          key_bits_before: "{{ current_bits }}"
+          key_generated: "{{ generate is not skipped }}"
+          key_size: "{{ key_size | int }}"

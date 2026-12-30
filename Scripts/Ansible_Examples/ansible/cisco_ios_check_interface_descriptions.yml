@@ -1,0 +1,48 @@
+---
+# Check that interfaces have descriptions (Cisco IOS / IOS-XE)
+#
+# Reads `show interfaces description` and lists the interfaces whose names
+# match interface_pattern that have no description. With only_up=true,
+# interfaces that are down are ignored.
+- name: Check interface descriptions
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_pattern: ^(Gi|Te|Tw|Fo|Hu|Fa|Po)
+    only_up: "false"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the interface descriptions
+      cisco.ios.ios_command:
+        commands: show interfaces description
+      register: show_desc
+
+    - name: Find the interfaces without a description
+      ansible.builtin.set_fact:
+        interfaces: >-
+          {{ show_desc.stdout[0]
+          | regex_findall('(?m)^(\S+)\s+(admin down|down|up|deleted)\s+(down|up)[ \t]*(.*?)\s*$') }}
+
+    - name: Pick the ones to report
+      ansible.builtin.set_fact:
+        missing: >-
+          {%- set ns = namespace(names=[]) -%}
+          {%- for name, status, protocol, description in interfaces -%}
+          {%- if name is search(interface_pattern) and not description
+          and not (only_up | bool and status != 'up') -%}
+          {%- set ns.names = ns.names + [name] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.names }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ missing | length == 0 }}"
+          violations: "{{ missing | map('regex_replace', '$', ' has no description') | list }}"
+          interfaces_checked: "{{ interfaces | map('first') | select('search', interface_pattern) | list | length }}"

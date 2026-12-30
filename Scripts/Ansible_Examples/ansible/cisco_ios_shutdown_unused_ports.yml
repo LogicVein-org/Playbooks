@@ -1,0 +1,71 @@
+---
+# Shut down unused switch ports (Cisco IOS / IOS-XE)
+#
+# Finds access ports that are down and have received nothing for at least
+# min_weeks (or never), shuts them down, labels them, and, if parking_vlan
+# is set, moves them to it. Ports matching exclude_pattern, and trunks, are
+# never touched. Run it with dry_run first to see the list.
+- name: Shut down unused ports
+  hosts: all
+  gather_facts: false
+  vars:
+    min_weeks: "8"
+    parking_vlan: ""
+    exclude_pattern: ^(Te|Twe|Fo|Hu|Ap|Po)
+    description: UNUSED - shut by LogicVein
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the interfaces and the trunks
+      cisco.ios.ios_command:
+        commands:
+          - show interfaces
+          - show interfaces trunk
+      register: show
+      check_mode: false
+
+    - name: Find the unused access ports
+      ansible.builtin.set_fact:
+        unused: >-
+          {%- set ns = namespace(rows=[], name='', down=false) -%}
+          {%- set trunks = show.stdout[1] | regex_findall('(?m)^(\S+)\s+(?:on|desirable|auto|nonegotiate)\s') -%}
+          {%- for line in show.stdout[0].splitlines() -%}
+          {%- if line and line[0] != ' ' -%}
+          {%- set ns.name = line.split()[0] -%}
+          {%- set ns.down = line is search('is down, line protocol is down') and ns.name is search('Ethernet') -%}
+          {%- elif ns.down and 'Last input' in line -%}
+          {%- set last = line | regex_findall('Last input ([^,]+)') | first | default('') -%}
+          {%- set weeks = last | regex_findall('(\d+)y') | map('int') | sum * 52 + last | regex_findall('(\d+)w') | map('int') | sum -%}
+          {%- set short = ns.name | regex_replace('^([A-Za-z]{2})[A-Za-z]*', '') -%}
+          {%- if (last == 'never' or weeks >= min_weeks | int)
+          and not (exclude_pattern and ns.name is search(exclude_pattern))
+          and ns.name not in trunks and (trunks | select('search', '^[A-Za-z]+' ~ (short | regex_escape) ~ '$') | list | length == 0) -%}
+          {%- set ns.rows = ns.rows + [ns.name] -%}
+          {%- endif -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Shut each port down
+      cisco.ios.ios_config:
+        parents: interface {{ item }}
+        lines: >-
+          {{ ['description ' ~ description, 'shutdown']
+          + (['switchport access vlan ' ~ parking_vlan | int] if parking_vlan else []) }}
+      loop: "{{ unused }}"
+      register: config
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          ports_shut_down: "{{ unused }}"
+          port_count: "{{ unused | length }}"

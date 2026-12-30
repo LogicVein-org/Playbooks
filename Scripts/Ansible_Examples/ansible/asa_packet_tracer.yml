@@ -1,0 +1,43 @@
+---
+# Trace a packet through the firewall (Cisco ASA)
+#
+# Runs `packet-tracer` for a simulated packet entering input_interface and
+# returns whether the ASA would allow or drop it, which phase decided, and
+# the drop reason: "would this flow be allowed?" without sending traffic.
+- name: Trace a packet
+  hosts: all
+  gather_facts: false
+  vars:
+    input_interface: inside
+    protocol: tcp
+    source_ip: ""
+    source_port: "12345"
+    destination_ip: ""
+    destination_port: "443"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'asa'
+          - protocol in ['tcp', 'udp', 'icmp']
+          - source_ip is match('^\d+\.\d+\.\d+\.\d+$') and destination_ip is match('^\d+\.\d+\.\d+\.\d+$')
+          - input_interface is match('^[\w.-]+$')
+        fail_msg: Needs a Cisco ASA, input_interface, protocol (tcp, udp, icmp), source_ip and destination_ip
+        quiet: true
+
+    - name: Trace the packet
+      cisco.asa.asa_command:
+        commands: >-
+          packet-tracer input {{ input_interface }} {{ protocol }} {{ source_ip }}
+          {{ ('8 0' if protocol == 'icmp' else source_port | int) }} {{ destination_ip }}
+          {{ '' if protocol == 'icmp' else destination_port | int }} detailed
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          action: "{{ show.stdout[0] | regex_findall('(?m)^Action:\\s*(\\S+)') | last | default('unknown') }}"
+          allowed: "{{ (show.stdout[0] | regex_findall('(?m)^Action:\\s*(\\S+)') | last | default('')) == 'allow' }}"
+          drop_reason: "{{ show.stdout[0] | regex_findall('Drop-reason:\\s*(.+)') | first | default('') | trim }}"
+          phases: "{{ show.stdout[0] | regex_findall('(?m)^Phase: \\d+\\s*\\nType: (\\S+)') }}"
+          output: "{{ show.stdout[0] }}"

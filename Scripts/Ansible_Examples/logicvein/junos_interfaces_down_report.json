@@ -1,0 +1,217 @@
+{
+    "versionId": -2,
+    "visualScriptId": "c4bf458b-1b13-5bee-933f-439c73cc4269",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Junos - Report down interfaces",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Report interfaces that are enabled but down (Juniper Junos)",
+    "nodes": [
+        {
+            "nodeId": "0e8786f8-36e8-56f7-97cd-4d6f1219d99f",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "interface_pattern": {
+                                "value": "^(ge|xe|et|mge)-"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "10618924-11dd-5dc7-adcd-0f0992c5bfd3",
+                            "name": "interface_pattern",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "^(ge|xe|et|mge)-",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "9454cd53-7a62-5d9c-a369-d316f68d93a0",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"junos_interfaces_down_report.yml\",\n    {\n        \"interface_pattern\": lvi.get(\"interface_pattern\", default=\"^(ge|xe|et|mge)-\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "d448836b-9ba0-5aac-99f1-a805d96f18a0",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Report interfaces that are enabled but down (Juniper Junos)<br>Lists the physical interfaces that are administratively up but have no link, from `show interfaces terse`: unplugged cables, failed optics, or a far end that is down.<br>Ansible playbook:<br>• junos_interfaces_down_report.yml<br>Inputs:<br>• interface_pattern<br>Returns:<br>• interfaces_checked<br>• enabled_but_down<br>• disabled</span>",
+                "plainText": "Report interfaces that are enabled but down (Juniper Junos)\nLists the physical interfaces that are administratively up but have no link, from `show interfaces terse`: unplugged cables, failed optics, or a far end that is down.\nAnsible playbook:\n• junos_interfaces_down_report.yml\nInputs:\n• interface_pattern\nReturns:\n• interfaces_checked\n• enabled_but_down\n• disabled"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "d692ae12-17d9-5258-a2a4-a000e863aae6",
+            "versionId": 900,
+            "fromNode": "0e8786f8-36e8-56f7-97cd-4d6f1219d99f",
+            "fromHandle": "device",
+            "toNode": "9454cd53-7a62-5d9c-a369-d316f68d93a0",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

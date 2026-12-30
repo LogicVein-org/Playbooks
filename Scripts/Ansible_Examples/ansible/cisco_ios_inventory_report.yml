@@ -1,0 +1,38 @@
+---
+# Report the hardware inventory (Cisco IOS / IOS-XE)
+#
+# Lists every component in `show inventory`: chassis, modules, power
+# supplies, fans and transceivers, with product ID and serial number, for
+# asset and support-contract records.
+- name: Report the hardware inventory
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the inventory
+      cisco.ios.ios_command:
+        commands: show inventory
+      register: show
+
+    - name: Read each component
+      ansible.builtin.set_fact:
+        components: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for name, descr, pid, sn in show.stdout[0]
+          | regex_findall('NAME:\s*"([^"]*)",\s*DESCR:\s*"([^"]*)"\s*PID:\s*(\S*)\s*,.*?SN:\s*(\S*)') -%}
+          {%- set ns.rows = ns.rows + [{'name': name, 'description': descr, 'pid': pid, 'serial_number': sn}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          component_count: "{{ components | length }}"
+          components: "{{ components }}"
+          chassis_pid: "{{ components | map(attribute='pid') | first | default('') }}"
+          chassis_serial: "{{ components | map(attribute='serial_number') | first | default('') }}"

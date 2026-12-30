@@ -1,0 +1,53 @@
+---
+# Save the running configuration (any supported platform except F5)
+#
+# Saves the running configuration to startup with the platform's command,
+# answering its confirmation prompt, so a reload doesn't lose recent
+# changes. Junos and RouterOS save on commit, so they need nothing and
+# report that. For F5 BIG-IP use bigip_save_config.
+- name: Save the configuration
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Pick the command for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        save_commands:
+          ios: write memory
+          nxos: copy running-config startup-config
+          eos: write memory
+          asa: write memory
+          junos: ""
+          routeros: ""
+          arubaoss: write memory
+          ciscosmb: write memory
+          aruba: write memory
+          exos: save configuration
+          voss: save config
+        save_prompts:
+          ciscosmb: '\(Y/N\)'
+          exos: '\(y/N\)'
+
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: platform in save_commands
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook"
+        quiet: true
+
+    - name: Save
+      ansible.netcommon.cli_command:
+        command: "{{ save_commands[platform] }}"
+        prompt: "{{ save_prompts[platform] | default(omit) }}"
+        answer: "{{ 'y' if platform in save_prompts else omit }}"
+      register: save
+      vars:
+        ansible_command_timeout: 60
+      when: save_commands[platform] | length > 0 and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          platform: "{{ platform }}"
+          saved: "{{ save is not skipped }}"
+          note: "{{ '' if save_commands[platform] else 'Saved automatically on commit' }}"
+          output: "{{ save.stdout | default('') }}"

@@ -1,0 +1,43 @@
+---
+# Verify an OS image's MD5 checksum (Cisco IOS / IOS-XE)
+#
+# Runs `verify /md5` on image_file and compares the result with
+# expected_md5 (from the vendor's download page). Hashing a large image
+# takes a while, so this task allows 80 s; run it with a longer
+# run_ansible() timeout (the LogicVein Playbook uses 110 s).
+- name: Verify an image's MD5 checksum
+  hosts: all
+  gather_facts: false
+  vars:
+    image_file: flash:cat9k_iosxe.17.12.04.SPA.bin
+    expected_md5: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - image_file is match('^\S+:\S+$')
+          - expected_md5 is match('^[0-9a-fA-F]{32}$')
+        fail_msg: Needs a Cisco IOS or IOS-XE device, image_file (e.g. flash:image.bin) and expected_md5
+        quiet: true
+
+    - name: Hash the image
+      cisco.ios.ios_command:
+        commands: verify /md5 {{ image_file }}
+      register: verify
+      vars:
+        ansible_command_timeout: 80
+
+    - name: Read the checksum
+      ansible.builtin.set_fact:
+        actual_md5: "{{ verify.stdout[0] | regex_findall('=\\s*([0-9a-fA-F]{32})') | first | default('') | lower }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ actual_md5 == expected_md5 | lower }}"
+          violations: >-
+            {{ [] if actual_md5 == expected_md5 | lower
+            else [image_file ~ ' MD5 is ' ~ (actual_md5 or 'unreadable') ~ ', expected ' ~ expected_md5 | lower] }}
+          image_file: "{{ image_file }}"
+          actual_md5: "{{ actual_md5 }}"

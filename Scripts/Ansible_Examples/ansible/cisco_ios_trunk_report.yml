@@ -1,0 +1,44 @@
+---
+# Report the trunk ports (Cisco IOS / IOS-XE)
+#
+# For each trunk: its mode, status, native VLAN, and the VLANs it allows
+# and forwards, from `show interfaces trunk`.
+- name: Report the trunks
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the trunks
+      cisco.ios.ios_command:
+        commands: show interfaces trunk
+      register: show
+
+    - name: Split the output into its sections
+      ansible.builtin.set_fact:
+        sections: "{{ ('\n' ~ show.stdout[0]).split('\nPort ')[1:] }}"
+
+    - name: Read each trunk
+      ansible.builtin.set_fact:
+        trunks: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- set modes = sections | select('match', '\s*Mode') | first | default('') -%}
+          {%- for port, mode, encap, status, native in modes | regex_findall('(?m)^(\S+)\s+(on|desirable|auto|nonegotiate)\s+(\S+)\s+(\S+)\s+(\d+)') -%}
+          {%- set allowed = (sections | select('match', '\s*Vlans allowed on trunk') | first | default(''))
+          | regex_findall('(?m)^' ~ (port | regex_escape) ~ '\s+(\S+)') | first | default('') -%}
+          {%- set forwarding = (sections | select('match', '\s*Vlans in spanning tree forwarding') | first | default(''))
+          | regex_findall('(?m)^' ~ (port | regex_escape) ~ '\s+(\S+)') | first | default('') -%}
+          {%- set ns.rows = ns.rows + [{'port': port, 'mode': mode, 'status': status, 'native_vlan': native | int,
+          'allowed_vlans': allowed, 'forwarding_vlans': forwarding}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          trunk_count: "{{ trunks | length }}"
+          trunks: "{{ trunks }}"

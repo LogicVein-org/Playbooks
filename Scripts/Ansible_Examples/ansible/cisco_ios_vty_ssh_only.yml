@@ -1,0 +1,53 @@
+---
+# Allow only SSH on the VTY lines (Cisco IOS / IOS-XE)
+#
+# Sets `transport input ssh` on the VTY lines, which turns Telnet off. It
+# refuses to run when SSH isn't enabled on the device, since that would leave
+# no way to log in remotely.
+- name: Allow only SSH on the VTY lines
+  hosts: all
+  gather_facts: false
+  vars:
+    vty_range: 0 15
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - vty_range is match('^\d+( \d+)?$')
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and vty_range such as "0 4" or "0 15"
+        quiet: true
+
+    - name: Check that SSH is enabled
+      cisco.ios.ios_command:
+        commands: show ip ssh
+      register: show_ssh
+      check_mode: false
+
+    - name: Refuse to turn Telnet off without SSH
+      ansible.builtin.assert:
+        that: show_ssh.stdout[0] is search('SSH Enabled')
+        fail_msg: SSH isn't enabled (show ip ssh); set up SSH first or the device can't be reached
+        quiet: true
+
+    - name: Set the VTY transport to SSH
+      cisco.ios.ios_config:
+        parents: line vty {{ vty_range }}
+        lines:
+          - transport input ssh
+        save_when: changed
+      register: config
+
+    - name: Get the VTY configuration
+      cisco.ios.ios_command:
+        commands: show running-config | section ^line vty
+      register: show_vty
+      check_mode: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          vty_range: "{{ vty_range }}"
+          ssh_version: "{{ show_ssh.stdout[0] | regex_findall('version ([\\d.]+)') | first | default('unknown') }}"
+          commands: "{{ config.commands | default([]) }}"
+          vty_config: "{{ show_vty.stdout[0] }}"

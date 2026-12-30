@@ -1,0 +1,62 @@
+---
+# Check a switch is ready for an IOS upgrade (Cisco IOS, bundle mode)
+#
+# Checks that the device isn't already running target_version, boots a
+# .bin image (bundle mode: for IOS-XE INSTALL mode use
+# cisco_ios_xe_upgrade_precheck.yml), and has min_free_mb free in flash
+# for the image. With check_image=true (the default) image_file must also
+# be in flash already; the complete OS upgrade Playbook sets it to false,
+# as it checks before uploading the image. Each problem is a violation;
+# compliant means ready to upgrade.
+- name: Check readiness for an IOS upgrade
+  hosts: all
+  gather_facts: false
+  vars:
+    target_version: 15.2(7)E10
+    image_file: c2960x-universalk9-mz.152-7.E10.bin
+    min_free_mb: "40"
+    check_image: "true"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - target_version | length > 0
+          - image_file | length > 0 and ':' not in image_file
+        fail_msg: Needs a Cisco IOS device, target_version and image_file (a file name, without flash:)
+        quiet: true
+
+    - name: Get the version and flash contents
+      cisco.ios.ios_command:
+        commands:
+          - show version
+          - "dir flash:"
+      register: show
+
+    - name: Read the current state
+      ansible.builtin.set_fact:
+        current_version: "{{ show.stdout[0] | regex_findall('Version ([\\w.()]+)') | first | default('unknown') }}"
+        running_image: "{{ show.stdout[0] | regex_findall('System image file is \"(\\S+)\"') | first | default('') }}"
+        image_present: "{{ show.stdout[1] is search('\\s' ~ (image_file.split(':')[-1].split('/')[-1] | regex_escape) ~ '\\s*$', multiline=true) }}"
+        free_mb: "{{ ((show.stdout[1] | regex_findall('(\\d+) bytes free') | first | default(0) | int) / 1048576) | int }}"
+
+    - name: List the problems
+      ansible.builtin.set_fact:
+        problems: >-
+          {{ (['Already running ' ~ target_version] if current_version == target_version else [])
+          + (['Boots ' ~ running_image ~ ' (INSTALL mode): use cisco_ios_xe_upgrade_precheck.yml']
+             if running_image is search('packages.conf') else [])
+          + ([image_file ~ ' is not in flash'] if check_image | bool and not image_present else [])
+          + (['Only ' ~ free_mb ~ ' MB free in flash, ' ~ min_free_mb ~ ' MB needed']
+             if not image_present and free_mb | int < min_free_mb | int else [])
+          }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          current_version: "{{ current_version }}"
+          target_version: "{{ target_version }}"
+          running_image: "{{ running_image }}"
+          free_mb: "{{ free_mb | int }}"

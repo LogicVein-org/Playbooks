@@ -1,0 +1,41 @@
+---
+# Check that BGP sessions are established (Juniper Junos)
+#
+# Reads `show bgp summary` and flags each peer that isn't Established
+# (Junos shows established peers with their received/accepted route counts
+# instead of a state name).
+- name: Check BGP neighbors
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'junos'
+        fail_msg: Needs a Juniper Junos device
+        quiet: true
+
+    - name: Get the BGP summary
+      juniper.device.junos_command:
+        commands: show bgp summary
+      register: show
+
+    - name: Read the peers
+      ansible.builtin.set_fact:
+        peers: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for address, asn, updown, state in show.stdout[0]
+          | regex_findall('(?m)^(\d+\.\d+\.\d+\.\d+|[0-9a-f:]+:[0-9a-f:]+)\s+(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+(\S+(?:\s\S+:\S+)?)\s+(\S+)\s*$') -%}
+          {%- set up = state is match('^(Establ|\d+/\d+/\d+/\d+)') -%}
+          {%- set ns.rows = ns.rows + [{'neighbor': address, 'remote_as': asn | int, 'up_down': updown,
+          'state': 'Established' if up else state}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ peers | rejectattr('state', 'equalto', 'Established') | list | length == 0 }}"
+          violations: >-
+            {{ peers | rejectattr('state', 'equalto', 'Established') | map(attribute='neighbor')
+            | zip(peers | rejectattr('state', 'equalto', 'Established') | map(attribute='state')) | map('join', ' is ') | list }}
+          neighbors: "{{ peers }}"

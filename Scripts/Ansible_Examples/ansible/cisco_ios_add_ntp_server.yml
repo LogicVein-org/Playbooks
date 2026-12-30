@@ -1,0 +1,46 @@
+---
+# Add a missing NTP server (Cisco IOS / IOS-XE)
+#
+# Adds `ntp server` for ntp_server if the running configuration doesn't
+# already have it, and saves the configuration. Other NTP servers are left
+# alone (cisco_ios_set_ntp_servers.yml replaces the whole list).
+- name: Add a missing NTP server
+  hosts: all
+  gather_facts: false
+  vars:
+    ntp_server: 99.28.14.242
+    prefer: "false"
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - ntp_server | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and ntp_server
+        quiet: true
+
+    - name: Get the NTP servers
+      cisco.ios.ios_command:
+        commands: show running-config | include ^ntp server
+      register: show_ntp
+      check_mode: false
+
+    - name: List the configured servers
+      ansible.builtin.set_fact:
+        ntp_servers: "{{ show_ntp.stdout[0] | regex_findall('(?m)^ntp server (?:vrf \\S+ )?(\\S+)') }}"
+
+    - name: Add the NTP server
+      cisco.ios.ios_config:
+        lines:
+          - ntp server {{ ntp_server }}{{ ' prefer' if prefer | bool else '' }}
+        save_when: changed
+      register: config
+      when: ntp_server not in ntp_servers
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          ntp_server: "{{ ntp_server }}"
+          already_present: "{{ ntp_server in ntp_servers }}"
+          ntp_servers_before: "{{ ntp_servers }}"
+          commands: "{{ config.commands | default([]) }}"

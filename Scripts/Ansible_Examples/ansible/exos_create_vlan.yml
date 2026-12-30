@@ -1,0 +1,64 @@
+---
+# Create a VLAN and add ports (Extreme Networks EXOS)
+#
+# Creates VLAN vlan_name with tag vlan if it doesn't exist, adds
+# untagged_ports and tagged_ports (port lists such as 1-4,7 or 1:5; either
+# may be empty), and saves the configuration. An untagged port must first
+# leave the VLAN it is untagged in (usually Default):
+# configure vlan Default delete ports <ports>.
+- name: Create a VLAN
+  hosts: all
+  gather_facts: false
+  vars:
+    vlan: ""
+    vlan_name: ""
+    untagged_ports: ""
+    tagged_ports: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'exos'
+          - vlan is match('^\d+$') and vlan | int >= 2 and vlan | int <= 4094
+          - vlan_name is match('^[A-Za-z][\w-]{0,31}$')
+          - untagged_ports is match('^[\d:,-]*$') and tagged_ports is match('^[\d:,-]*$')
+        fail_msg: Needs an Extreme Networks EXOS switch, vlan (2-4094), vlan_name (starting with a letter), and optional port lists
+        quiet: true
+
+    - name: Get the VLANs
+      ansible.netcommon.cli_command:
+        command: show vlan
+      register: before
+      check_mode: false
+
+    - name: Find the VLAN by name and tag
+      ansible.builtin.set_fact:
+        name_exists: "{{ before.stdout is search('(?m)^' ~ vlan_name ~ '\\s') }}"
+        tag_owner: "{{ before.stdout | regex_findall('(?m)^(\\S+)\\s+' ~ vlan ~ '\\s') | first | default('') }}"
+
+    - name: Refuse a tag another VLAN uses
+      ansible.builtin.assert:
+        that: tag_owner in ['', vlan_name]
+        fail_msg: Tag {{ vlan }} belongs to VLAN {{ tag_owner }}
+        quiet: true
+
+    - name: Work out the lines
+      ansible.builtin.set_fact:
+        needed: >-
+          {{ ([] if name_exists else ['create vlan ' ~ vlan_name ~ ' tag ' ~ vlan])
+          + (['configure vlan ' ~ vlan_name ~ ' add ports ' ~ untagged_ports ~ ' untagged'] if untagged_ports else [])
+          + (['configure vlan ' ~ vlan_name ~ ' add ports ' ~ tagged_ports ~ ' tagged'] if tagged_ports else []) }}
+
+    - name: Configure the VLAN
+      community.network.exos_config:
+        lines: "{{ needed }}"
+        match: none
+        save_when: changed
+      when: needed | length > 0
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          vlan: "{{ vlan }}"
+          created: "{{ not name_exists }}"
+          commands: "{{ needed }}"

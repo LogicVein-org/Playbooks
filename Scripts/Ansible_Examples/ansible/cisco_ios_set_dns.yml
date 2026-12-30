@@ -1,0 +1,48 @@
+---
+# Set the domain name and DNS servers (Cisco IOS / IOS-XE)
+#
+# Sets `ip domain name` and makes the `ip name-server` list exactly
+# dns_servers (comma-separated), with DNS lookup on.
+- name: Set DNS
+  hosts: all
+  gather_facts: false
+  vars:
+    domain_name: example.com
+    dns_servers: 10.50.10.53,10.50.11.53
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - domain_name is match('^[A-Za-z0-9.-]+$')
+          - dns_servers | length > 0
+        fail_msg: Needs a Cisco IOS or IOS-XE device, domain_name and dns_servers
+        quiet: true
+
+    - name: Get the DNS configuration
+      cisco.ios.ios_command:
+        commands: show running-config | include ^ip (domain|name-server)
+      register: show
+      check_mode: false
+
+    - name: Work out the changes
+      ansible.builtin.set_fact:
+        wanted: "{{ dns_servers.split(',') | map('trim') | reject('equalto', '') | list }}"
+        current: "{{ show.stdout[0] | regex_findall('(?m)^ip name-server (?:vrf \\S+ )?(.+)$') | map('split') | flatten }}"
+
+    - name: Set DNS
+      cisco.ios.ios_config:
+        lines: >-
+          {{ ['ip domain lookup', 'ip domain name ' ~ domain_name]
+          + current | reject('in', wanted) | map('regex_replace', '^', 'no ip name-server ') | list
+          + wanted | reject('in', current) | map('regex_replace', '^', 'ip name-server ') | list }}
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          domain_name: "{{ domain_name }}"
+          dns_servers: "{{ wanted }}"
+          servers_before: "{{ current }}"
+          commands: "{{ config.commands | default([]) }}"

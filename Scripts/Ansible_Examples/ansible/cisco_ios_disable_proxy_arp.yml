@@ -1,0 +1,56 @@
+---
+# Turn off proxy ARP on routed interfaces (Cisco IOS / IOS-XE)
+#
+# Finds every interface with an IP address that doesn't already have
+# `no ip proxy-arp`, and turns proxy ARP off on it, except those in
+# exclude_interfaces (comma-separated).
+- name: Disable proxy ARP
+  hosts: all
+  gather_facts: false
+  vars:
+    exclude_interfaces: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the interface configuration
+      cisco.ios.ios_command:
+        commands: show running-config | section ^interface
+      register: show_run
+      check_mode: false
+
+    - name: Split the configuration into interfaces
+      ansible.builtin.set_fact:
+        blocks: "{{ ('\n' ~ show_run.stdout[0]).split('\ninterface ')[1:] }}"
+
+    - name: Find the routed interfaces with proxy ARP on
+      ansible.builtin.set_fact:
+        targets: >-
+          {{ blocks
+          | select('search', '(?m)^ ip address \d')
+          | reject('search', '(?m)^ no ip proxy-arp')
+          | map('split') | map('first')
+          | reject('in', exclude_interfaces.split(',') | map('trim') | list)
+          | list }}
+
+    - name: Turn proxy ARP off
+      cisco.ios.ios_config:
+        parents: interface {{ item }}
+        lines:
+          - no ip proxy-arp
+      loop: "{{ targets }}"
+      register: config
+
+    - name: Save the configuration
+      cisco.ios.ios_command:
+        commands: write memory
+      when: config is changed and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interfaces_changed: "{{ targets }}"
+          commands: "{{ config.results | default([]) | map(attribute='commands') | select('defined') | flatten }}"

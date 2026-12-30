@@ -1,0 +1,33 @@
+---
+# Check for unsaved configuration changes (Cisco IOS / IOS-XE)
+#
+# Compares the running configuration with the startup configuration, and
+# reports the lines that would be lost at a reload. Save them with
+# cisco_ios_save_config.yml.
+- name: Check for unsaved changes
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Compare running and startup
+      cisco.ios.ios_command:
+        commands: show archive config differences nvram:startup-config system:running-config
+      register: show
+
+    - name: Read the differences
+      ansible.builtin.set_fact:
+        differences: >-
+          {{ show.stdout[0].splitlines() | map('trim') | select('match', '[-+]')
+          | reject('search', 'ntp clock-period|^[-+]?!') | list }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ differences | length == 0 }}"
+          violations: "{{ ['Unsaved changes: ' ~ differences | length ~ ' line(s)'] if differences else [] }}"
+          differences: "{{ differences }}"

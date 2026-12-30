@@ -1,0 +1,59 @@
+---
+# Summarize interface status (any supported platform)
+#
+# Counts interfaces up, down and administratively down from the platform's
+# brief interface listing, and lists the ones that are down but not shut,
+# for a quick health view across every kind of device.
+- name: Summarize interface status
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Pick the command and pattern for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        status_rules:
+          ios: {command: show ip interface brief, row: '(?m)^(\S+)\s+\S+\s+\S+\s+\S+\s+(up|down|administratively down)\s+(up|down)'}
+          nxos: {command: show interface brief, row: '(?m)^(Eth\S+|mgmt\d|Po\d+|Vlan\d+|Lo\d+)\s+(?:\S+\s+)*?(up|down)\s+(\S+(?: \S+)?)'}
+          eos: {command: show interfaces status, row: '(?m)^(\S+)\s+.*?\s(connected|notconnect|disabled|errdisabled)\s'}
+          asa: {command: show interface ip brief, row: '(?m)^(\S+)\s+\S+\s+\S+\s+\S+\s+(up|down|administratively down)\s+(up|down)'}
+          junos: {command: show interfaces terse, row: '(?m)^([a-z]+-\d+/\d+/\d+|ae\d+)\s+(up|down)\s+(up|down)\s*$'}
+          routeros: {command: /interface print terse, row: '(?m)^\s*\d+\s+([A-Z]*)\s*name=(\S+)'}
+
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: platform in status_rules
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook"
+        quiet: true
+
+    - name: Get the interfaces
+      ansible.netcommon.cli_command:
+        command: "{{ status_rules[platform].command }}"
+      register: show
+
+    - name: Classify each interface
+      ansible.builtin.set_fact:
+        interfaces: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for m in show.stdout | regex_findall(status_rules[platform].row) -%}
+          {%- if platform == 'eos' -%}
+          {%- set state = {'connected': 'up', 'disabled': 'admin down'}.get(m[1], 'down') -%}{%- set name = m[0] -%}
+          {%- elif platform == 'routeros' -%}
+          {%- set state = 'admin down' if 'X' in m[0] else ('up' if 'R' in m[0] else 'down') -%}{%- set name = m[1] -%}
+          {%- elif platform == 'nxos' -%}
+          {%- set state = 'admin down' if 'Administratively' in m[2] else m[1] -%}{%- set name = m[0] -%}
+          {%- else -%}
+          {%- set state = 'admin down' if m[1] in ['administratively down'] or (platform == 'junos' and m[1] == 'down')
+          else ('up' if m[1] == 'up' and m[2] == 'up' else 'down') -%}{%- set name = m[0] -%}
+          {%- endif -%}
+          {%- set ns.rows = ns.rows + [{'interface': name, 'state': state}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          platform: "{{ platform }}"
+          up: "{{ interfaces | selectattr('state', 'equalto', 'up') | list | length }}"
+          down: "{{ interfaces | selectattr('state', 'equalto', 'down') | list | length }}"
+          admin_down: "{{ interfaces | selectattr('state', 'equalto', 'admin down') | list | length }}"
+          down_interfaces: "{{ interfaces | selectattr('state', 'equalto', 'down') | map(attribute='interface') | list }}"

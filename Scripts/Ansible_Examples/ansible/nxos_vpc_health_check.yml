@@ -1,0 +1,48 @@
+---
+# Check vPC health (Cisco NX-OS)
+#
+# Checks the vPC domain from `show vpc brief`: the peer adjacency is formed,
+# the peer keepalive is alive, the configuration is consistent, and every
+# vPC is up and consistent. Each problem is a violation.
+- name: Check vPC health
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'nxos'
+        fail_msg: Needs a Cisco NX-OS device
+        quiet: true
+
+    - name: Get the vPC state
+      cisco.nxos.nxos_command:
+        commands: show vpc brief
+      register: show
+
+    - name: Read the vPCs
+      ansible.builtin.set_fact:
+        vpcs: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for vid, port, status, consistency in show.stdout[0]
+          | regex_findall('(?m)^(\d+)\s+(Po\d+)\s+(up|down)\s+(success|failed|not-applicable)') -%}
+          {%- set ns.rows = ns.rows + [{'vpc': vid | int, 'port_channel': port, 'status': status, 'consistency': consistency}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ problems | length == 0 }}"
+          violations: "{{ problems }}"
+          peer_status: "{{ out | regex_findall('Peer status\\s*:\\s*(.+)') | first | default('') | trim }}"
+          keepalive_status: "{{ out | regex_findall('keep-alive status\\s*:\\s*(.+)') | first | default('') | trim }}"
+          vpcs: "{{ vpcs }}"
+      vars:
+        out: "{{ show.stdout[0] }}"
+        problems: >-
+          {{ ([] if out is search('Peer status\s*:\s*peer adjacency formed ok') else ['vPC peer adjacency is not formed'])
+          + ([] if out is search('keep-alive status\s*:\s*peer is alive') else ['vPC peer keepalive is not alive'])
+          + ([] if out is search('Configuration consistency status\s*:\s*success') else ['vPC configuration is inconsistent'])
+          + (vpcs | rejectattr('status', 'equalto', 'up') | map(attribute='port_channel') | map('regex_replace', '$', ' vPC is down') | list)
+          + (vpcs | selectattr('consistency', 'equalto', 'failed') | map(attribute='port_channel')
+             | map('regex_replace', '$', ' vPC is inconsistent') | list) }}

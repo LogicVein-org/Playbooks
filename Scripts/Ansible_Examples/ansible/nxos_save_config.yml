@@ -1,0 +1,37 @@
+---
+# Save the running configuration if it has unsaved changes (Cisco NX-OS)
+#
+# Shows the differences between running and startup configuration and
+# copies running to startup only if there are any.
+- name: Save the configuration
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'nxos'
+        fail_msg: Needs a Cisco NX-OS device
+        quiet: true
+
+    - name: Compare running and startup
+      cisco.nxos.nxos_command:
+        commands: show running-config diff
+      register: config_diff
+      check_mode: false
+
+    - name: Read the differences
+      ansible.builtin.set_fact:
+        differences: "{{ config_diff.stdout[0].splitlines() | map('trim') | select('match', '[-+!] ') | list }}"
+
+    - name: Save
+      cisco.nxos.nxos_command:
+        commands: copy running-config startup-config
+      register: save
+      when: differences | length > 0 and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          had_unsaved_changes: "{{ differences | length > 0 }}"
+          unsaved_lines: "{{ differences }}"
+          saved: "{{ save is not skipped }}"

@@ -1,0 +1,85 @@
+---
+# Enable, disable or force offline a pool member (F5 BIG-IP)
+#
+# Takes a pool member out of service for maintenance, or puts it back.
+# disabled lets existing connections finish (new ones go to other members);
+# forced_offline also refuses persistent and active connections; enabled
+# returns it to service. member is as the pool lists it (e.g. web1:80 or
+# 10.0.0.5:443), in the /Common partition. On an HA pair, run it on the
+# active device and then bigip_config_sync.
+- name: Set a pool member's state
+  hosts: all
+  gather_facts: false
+  vars:
+    pool: ""
+    member: ""
+    state: disabled
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'bigip'
+          - pool is match('^[\w./-]+$')
+          - member is match('^[\w./%-]+:\d+$')
+          - state in ['enabled', 'disabled', 'forced_offline']
+        fail_msg: Needs an F5 BIG-IP device, pool, member (name:port) and state (enabled, disabled or forced_offline)
+        quiet: true
+
+    - name: Find the login shell (tmsh rejects "tmsh -v", bash runs it)
+      ansible.netcommon.cli_command:
+        command: tmsh -v
+      register: shell_probe
+      failed_when: false
+      check_mode: false
+
+    - name: Prefix tmsh commands when the shell is bash
+      ansible.builtin.set_fact:
+        tmsh: "{{ '' if (shell_probe.msg | default('') ~ shell_probe.stdout | default('')) is search('Syntax Error') else 'tmsh ' }}"
+
+    - name: Get the pool's members
+      ansible.netcommon.cli_command:
+        command: "{{ tmsh }}list ltm pool {{ pool }} members"
+      register: before
+      check_mode: false
+
+    - name: Read the member's session and state
+      ansible.builtin.set_fact:
+        found: "{{ before.stdout | regex_findall(member_re) | first | default([]) }}"
+      vars:
+        member_re: "(?:/Common/)?{{ member | regex_escape }} \\{[\\s\\S]*?session (\\S+)[\\s\\S]*?state (\\S+)"
+
+    - name: Refuse a member the pool doesn't have
+      ansible.builtin.assert:
+        that: found | length == 2
+        fail_msg: Pool {{ pool }} has no member {{ member }}
+        quiet: true
+
+    - name: Work out the current state
+      ansible.builtin.set_fact:
+        state_before: >-
+          {{ 'forced_offline' if found[0] == 'user-disabled' and found[1] == 'user-down'
+          else 'disabled' if found[0] == 'user-disabled' else 'enabled' }}
+        settings:
+          enabled: session user-enabled state user-up
+          disabled: session user-disabled state user-up
+          forced_offline: session user-disabled state user-down
+
+    - name: Set the member's state
+      ansible.netcommon.cli_command:
+        command: "{{ tmsh }}modify ltm pool {{ pool }} members modify { {{ member }} { {{ settings[state] }} } }"
+      when: not ansible_check_mode and state_before != state
+
+    - name: Save the configuration
+      ansible.netcommon.cli_command:
+        command: "{{ tmsh }}save sys config"
+      when: not ansible_check_mode and state_before != state
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          pool: "{{ pool }}"
+          member: "{{ member }}"
+          monitor_state: "{{ found[1] }}"
+          state_before: "{{ state_before }}"
+          state_after: "{{ state }}"
+          changed: "{{ state_before != state }}"

@@ -1,0 +1,61 @@
+---
+# Report the software version, model, serial number and uptime (any
+# supported platform except F5)
+#
+# Runs the platform's version command and extracts the version, model,
+# serial number and uptime, so devices of every kind can be compared in one
+# report. Fields a platform's command doesn't show are left empty (the
+# <platform>_system_report playbooks read more). F5 BIG-IP isn't covered:
+# use bigip_system_report.
+- name: Report the software version
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Pick the command and patterns for this platform
+      ansible.builtin.set_fact:
+        platform: "{{ ansible_network_os.split('.')[-1] }}"
+        version_rules:
+          ios: {command: show version, version: 'Version ([\w.()]+)', model: '(?im)^cisco (\S+) .*(?:processor|bytes of memory)',
+                serial: 'Processor board ID (\S+)', uptime: 'uptime is (.+)'}
+          nxos: {command: show version, version: '(?:NXOS|system):\s+version (\S+)', model: '(?im)^\s*cisco (.+?) [Cc]hassis',
+                 serial: 'Processor Board ID (\S+)', uptime: 'Kernel uptime is (.+)'}
+          eos: {command: show version, version: 'Software image version: (\S+)', model: '(?m)^Arista (\S+)',
+                serial: 'Serial number:\s+(\S+)', uptime: 'Uptime:\s+(.+)'}
+          asa: {command: show version, version: 'Software Version (\S+)', model: 'Hardware:\s+([^,]+)',
+                serial: 'Serial Number: (\S+)', uptime: '(?m)^\S+ up (.+)'}
+          junos: {command: show version, version: '(?:Junos: |JUNOS Software Release \[)([\w.-]+)', model: 'Model: (\S+)',
+                  serial: '', uptime: ''}
+          routeros: {command: /system resource print, version: 'version: (\S+)', model: 'board-name: (\S+)',
+                     serial: '', uptime: 'uptime: (\S+)'}
+          arubaoss: {command: show system, version: 'Software revision\s*:\s*(\S+)', model: '',
+                     serial: 'Serial Number\s*:\s*(\S+)', uptime: 'Up Time\s*:\s*(\S+(?: \S+)*)'}
+          ciscosmb: {command: show version, version: 'Version:\s*(\S+)', model: '', serial: '', uptime: ''}
+          aruba: {command: show version, version: 'ArubaOS \(MODEL: [^)]+\), Version (\S+)', model: 'MODEL: ([^)]+)\)',
+                  serial: '', uptime: 'uptime is (.+)'}
+          exos: {command: show switch, version: '(?m)^Primary ver:\s*(\S+)', model: '(?m)^System Type:\s*(\S+)',
+                 serial: '', uptime: '(?m)^System UpTime:\s*(.+)'}
+          voss: {command: show sys-info, version: 'SysDescr\s*:.*\((\S+)\)', model: '(?m)^\s*Chassis\s*:\s*(\S+)',
+                 serial: 'Serial#\s*:\s*(\S+)', uptime: 'SysUpTime\s*:\s*(.+)'}
+
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: platform in version_rules
+        fail_msg: "{{ ansible_network_os }} isn't supported by this playbook"
+        quiet: true
+
+    - name: Get the version
+      ansible.netcommon.cli_command:
+        command: "{{ version_rules[platform].command }}"
+      register: show
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          platform: "{{ platform }}"
+          version: "{{ show.stdout | regex_findall(version_rules[platform].version) | first | default('unknown') }}"
+          model: >-
+            {{ (show.stdout | regex_findall(version_rules[platform].model) | first | default('unknown') | trim)
+            if version_rules[platform].model else '' }}
+          serial_number: "{{ (show.stdout | regex_findall(version_rules[platform].serial) | first | default('')) if version_rules[platform].serial else '' }}"
+          uptime: "{{ (show.stdout | regex_findall(version_rules[platform].uptime) | first | default('') | trim) if version_rules[platform].uptime else '' }}"
+          show_version: "{{ show.stdout }}"

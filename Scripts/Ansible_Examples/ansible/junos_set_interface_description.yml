@@ -1,0 +1,34 @@
+---
+# Set an interface description (Juniper Junos, NETCONF)
+#
+# Sets interface_name's description (or deletes it if description is
+# empty). Needs the NETCONF connection.
+- name: Set an interface description
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    description: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'junos'
+          - interface_name is match('^[a-z]+-\d+/\d+/\d+$|^(ae|lo|irb|em|fxp|me)\d*$')
+        fail_msg: Needs a Juniper Junos device, and interface_name (e.g. ge-0/0/1)
+        quiet: true
+
+    - name: Set the description
+      juniper.device.junos_config:
+        lines:
+          - "{{ ('set interfaces ' ~ interface_name ~ ' description \"' ~ description | replace('\"', '') ~ '\"')
+               if description else ('delete interfaces ' ~ interface_name ~ ' description') }}"
+        comment: Description set by LogicVein
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          description: "{{ description }}"
+          diff: "{{ config.diff.prepared | default('') }}"

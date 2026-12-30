@@ -1,0 +1,42 @@
+---
+# Report the VLANs (Cisco IOS / IOS-XE)
+#
+# Lists each VLAN's number, name, status and access ports, from
+# `show vlan brief` (the reserved 1002-1005 VLANs are left out).
+- name: Report the VLANs
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the VLANs
+      cisco.ios.ios_command:
+        commands: show vlan brief
+      register: show
+
+    - name: Read each VLAN
+      ansible.builtin.set_fact:
+        vlans: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for line in show.stdout[0].splitlines() -%}
+          {%- set m = line | regex_findall('^(\d+)\s+(\S+)\s+(active|suspended|act/lshut|sus/lshut|act/unsup)\s*(.*)$') -%}
+          {%- if m and m[0][0] | int not in [1002, 1003, 1004, 1005] -%}
+          {%- set ns.rows = ns.rows + [{'vlan': m[0][0] | int, 'name': m[0][1], 'status': m[0][2],
+          'ports': m[0][3].split(',') | map('trim') | reject('equalto', '') | list}] -%}
+          {%- elif not m and ns.rows and line is match('^\s{20,}\S') -%}
+          {%- set last = ns.rows[-1] -%}
+          {%- set ns.rows = ns.rows[:-1] + [last | combine({'ports': last.ports + line.split(',') | map('trim') | reject('equalto', '') | list})] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          vlan_count: "{{ vlans | length }}"
+          vlans: "{{ vlans }}"
+          unused_vlans: "{{ vlans | selectattr('ports', 'equalto', []) | map(attribute='vlan') | list }}"

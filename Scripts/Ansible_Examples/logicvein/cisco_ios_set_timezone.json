@@ -1,0 +1,348 @@
+{
+    "versionId": -2,
+    "visualScriptId": "918c7cd2-79bd-5255-8b36-d9f1577801d7",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Set the time zone",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Set the time zone and daylight saving (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "69e2d771-3123-5ad3-9f2e-2e4108b81aff",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "timezone_name": {
+                                "value": "EST"
+                            },
+                            "utc_offset_hours": {
+                                "value": "-5"
+                            },
+                            "summer_time_zone": {
+                                "value": "EDT"
+                            },
+                            "summer_time_rule": {
+                                "value": "recurring"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "eccee802-0c3e-56f6-81f7-d9b941716672",
+                            "name": "timezone_name",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "EST",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "893b4dd2-31ed-533a-acb3-4374cf7c48d2",
+                            "name": "utc_offset_hours",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "-5",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "c9eeac0f-c4bf-5fd3-9788-fb25881a8fbe",
+                            "name": "summer_time_zone",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "EDT",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "915a9000-2ebd-5534-89c7-5265cfd4df5d",
+                            "name": "summer_time_rule",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "recurring",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "fe4aec2f-e95d-59a9-b830-65acec3366b0",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "e575f54f-335f-5665-a75a-c7dc44c8fb99",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"cisco_ios_set_timezone.yml\",\n    {\n        \"timezone_name\": lvi.get(\"timezone_name\", default=\"EST\"),\n        \"utc_offset_hours\": lvi.get(\"utc_offset_hours\", default=\"-5\"),\n        \"summer_time_zone\": lvi.get(\"summer_time_zone\", default=\"EDT\"),\n        \"summer_time_rule\": lvi.get(\"summer_time_rule\", default=\"recurring\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "13125b46-db6a-5c81-a152-154ea6579fac",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Set the time zone and daylight saving (Cisco IOS / IOS-XE)<br>Sets `clock timezone` and, when summer_time_zone is set, `clock summer-time &lt;zone&gt; recurring` (the US/Canada rule by default; change summer_time_rule for elsewhere).<br>Ansible playbook:<br>• cisco_ios_set_timezone.yml<br>Inputs:<br>• timezone_name<br>• utc_offset_hours<br>• summer_time_zone<br>• summer_time_rule<br>• dry_run (true by default)<br>Returns:<br>• clock<br>• commands</span>",
+                "plainText": "Set the time zone and daylight saving (Cisco IOS / IOS-XE)\nSets `clock timezone` and, when summer_time_zone is set, `clock summer-time <zone> recurring` (the US/Canada rule by default; change summer_time_rule for elsewhere).\nAnsible playbook:\n• cisco_ios_set_timezone.yml\nInputs:\n• timezone_name\n• utc_offset_hours\n• summer_time_zone\n• summer_time_rule\n• dry_run (true by default)\nReturns:\n• clock\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "145f4d26-ded9-548c-95a4-e86e64446643",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "30f66c5e-3f58-50ad-a884-bc9ff169e613",
+            "versionId": 900,
+            "fromNode": "69e2d771-3123-5ad3-9f2e-2e4108b81aff",
+            "fromHandle": "device",
+            "toNode": "e575f54f-335f-5665-a75a-c7dc44c8fb99",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "ceb8b479-6e4a-5f87-a667-a9a906bd4b0a",
+            "versionId": 900,
+            "fromNode": "e575f54f-335f-5665-a75a-c7dc44c8fb99",
+            "fromHandle": "output",
+            "toNode": "145f4d26-ded9-548c-95a4-e86e64446643",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

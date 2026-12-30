@@ -1,0 +1,40 @@
+---
+# Report EIGRP neighbors (Cisco IOS / IOS-XE)
+#
+# Lists each EIGRP neighbor with its interface, uptime and queue count. Set
+# expected_neighbors to also flag a missing neighbor (compared by address).
+- name: Report EIGRP neighbors
+  hosts: all
+  gather_facts: false
+  vars:
+    expected_neighbors: ""
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the neighbors
+      cisco.ios.ios_command:
+        commands: show ip eigrp neighbors
+      register: show
+
+    - name: Read the neighbors
+      ansible.builtin.set_fact:
+        neighbors: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for address, interface, uptime, queue in show.stdout[0]
+          | regex_findall('(?m)^\d+\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)\s+\d+\s+(\S+)\s+\d+\s+\d+\s+(\d+)') -%}
+          {%- set ns.rows = ns.rows + [{'address': address, 'interface': interface, 'uptime': uptime, 'queue': queue | int}] -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          neighbor_count: "{{ neighbors | length }}"
+          neighbors: "{{ neighbors }}"
+          missing_neighbors: >-
+            {{ expected_neighbors.split(',') | map('trim') | reject('equalto', '')
+            | reject('in', neighbors | map(attribute='address') | list) | list }}

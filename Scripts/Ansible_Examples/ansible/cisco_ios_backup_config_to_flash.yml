@@ -1,0 +1,56 @@
+---
+# Copy the running configuration to flash (Cisco IOS / IOS-XE)
+#
+# Saves a dated copy of the running configuration on the device itself
+# (flash:<prefix>-<hostname>-<YYYYMMDD-HHMM>.cfg) before a risky change, as
+# a local fallback alongside LogicVein's own backups. With dry_run it only
+# reports the name it would use.
+- name: Back up the configuration to flash
+  hosts: all
+  gather_facts: false
+  vars:
+    filesystem: "flash:"
+    prefix: pre-change
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - filesystem is match('^\w+:$')
+          - prefix is match('^[\w-]+$')
+        fail_msg: Needs a Cisco IOS or IOS-XE device, filesystem (e.g. flash:) and prefix (letters, digits, - and _)
+        quiet: true
+
+    - name: Get the device's clock
+      cisco.ios.ios_command:
+        commands: show clock
+      register: clock
+      check_mode: false
+
+    - name: Name the file
+      ansible.builtin.set_fact:
+        backup_file: >-
+          {{ filesystem }}{{ prefix }}-{{ inventory_hostname | regex_replace('[^\w-]', '') }}-{{
+          now(utc=true).strftime('%Y%m%d-%H%M') }}.cfg
+
+    - name: Copy the configuration
+      cisco.ios.ios_command:
+        commands:
+          - command: copy running-config {{ backup_file }}
+            prompt: Destination filename
+            answer: ""
+      register: copy
+      when: not ansible_check_mode
+
+    - name: Confirm the file is there
+      cisco.ios.ios_command:
+        commands: dir {{ backup_file }}
+      register: confirm
+      when: not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          backup_file: "{{ backup_file }}"
+          device_clock: "{{ clock.stdout[0] }}"
+          listing: "{{ (confirm.stdout | default(['(check mode)']))[0] }}"

@@ -1,0 +1,31 @@
+---
+# Set the hostname (Cisco IOS / IOS-XE)
+#
+# Sets the device's hostname and saves the configuration. LogicVein shows
+# the new name after its next backup or discovery of the device.
+- name: Set the hostname
+  hosts: all
+  gather_facts: false
+  vars:
+    new_hostname: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - new_hostname is match('^[A-Za-z][A-Za-z0-9-]{0,62}$')
+        fail_msg: Needs a Cisco IOS or IOS-XE device, and new_hostname (letters, digits and hyphens, starting with a letter)
+        quiet: true
+
+    - name: Set the hostname
+      cisco.ios.ios_config:
+        lines:
+          - hostname {{ new_hostname }}
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          new_hostname: "{{ new_hostname }}"
+          commands: "{{ config.commands | default([]) }}"

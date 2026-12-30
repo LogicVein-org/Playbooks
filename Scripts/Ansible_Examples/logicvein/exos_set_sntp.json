@@ -1,0 +1,335 @@
+{
+    "versionId": -2,
+    "visualScriptId": "2ad684e4-76ec-5109-9b18-1339f5ce3864",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - EXOS - Set the SNTP servers",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Set the SNTP servers (Extreme Networks EXOS)",
+    "nodes": [
+        {
+            "nodeId": "a3285781-9533-579c-be0f-bdb0bef8dd10",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "primary_server": {
+                                "value": "10.50.10.1"
+                            },
+                            "secondary_server": {
+                                "value": "10.50.10.2"
+                            },
+                            "vr": {
+                                "value": "VR-Mgmt"
+                            },
+                            "dry_run": {
+                                "value": "true"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "b7bac56d-c7d0-59f6-b44d-65f043669e7e",
+                            "name": "primary_server",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "10.50.10.1",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "5b288c2f-6f30-5926-95f3-d44194d636fb",
+                            "name": "secondary_server",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "10.50.10.2",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "148afc77-7e55-5ef9-ad33-8a12836e4170",
+                            "name": "vr",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "VR-Mgmt",
+                            "isOriginalDefault": true
+                        },
+                        {
+                            "key": "8d6077c1-bb41-5a34-94bc-37d258475878",
+                            "name": "dry_run",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "true",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "07d79564-7a78-59b3-9b3e-9151375f293e",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\n# dry_run=true (the default) previews the change: check mode, with a diff.\ndry_run = str(lvi.get(\"dry_run\", default=\"true\")).strip().lower() != \"false\"\n\nresult = lvi.run_ansible(\n    \"exos_set_sntp.yml\",\n    {\n        \"primary_server\": lvi.get(\"primary_server\", default=\"10.50.10.1\"),\n        \"secondary_server\": lvi.get(\"secondary_server\", default=\"10.50.10.2\"),\n        \"vr\": lvi.get(\"vr\", default=\"VR-Mgmt\"),\n    },\n    check=dry_run,\n    diff=True,\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(dry_run=dry_run, **report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "74aee325-31cf-5790-96c7-52b588cf344b",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Set the SNTP servers (Extreme Networks EXOS)<br>Sets the primary and (optional) secondary SNTP servers, reached through virtual router vr (VR-Mgmt for the management port, VR-Default for front-panel ports), turns the SNTP client on, and saves the configuration.<br>Ansible playbook:<br>• exos_set_sntp.yml<br>Inputs:<br>• primary_server<br>• secondary_server<br>• vr<br>• dry_run (true by default)<br>Returns:<br>• primary_before<br>• secondary_before<br>• commands</span>",
+                "plainText": "Set the SNTP servers (Extreme Networks EXOS)\nSets the primary and (optional) secondary SNTP servers, reached through virtual router vr (VR-Mgmt for the management port, VR-Default for front-panel ports), turns the SNTP client on, and saves the configuration.\nAnsible playbook:\n• exos_set_sntp.yml\nInputs:\n• primary_server\n• secondary_server\n• vr\n• dry_run (true by default)\nReturns:\n• primary_before\n• secondary_before\n• commands"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "78eb108f-2ab8-50bd-8baf-9dfc81a6878b",
+            "versionId": 900,
+            "type": "backup_device",
+            "alias": "Get Latest Config",
+            "nodeConfig": {},
+            "nodeProperties": {
+                "x": 850,
+                "y": 200,
+                "data": {
+                    "name": "backup_device",
+                    "config": {},
+                    "inputs": [
+                        {
+                            "name": "device",
+                            "type": "VSModelDeviceHolder",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "changed",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "unchanged",
+                            "tags": [],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "failures",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "skipped",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "device",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "b1e878b1-1745-5972-8c49-3b946ca818a9",
+            "versionId": 900,
+            "fromNode": "a3285781-9533-579c-be0f-bdb0bef8dd10",
+            "fromHandle": "device",
+            "toNode": "07d79564-7a78-59b3-9b3e-9151375f293e",
+            "toHandle": "prev"
+        },
+        {
+            "edgeId": "d5018588-9b05-5196-a15a-7136e3d380a3",
+            "versionId": 900,
+            "fromNode": "07d79564-7a78-59b3-9b3e-9151375f293e",
+            "fromHandle": "output",
+            "toNode": "78eb108f-2ab8-50bd-8baf-9dfc81a6878b",
+            "toHandle": "device"
+        }
+    ],
+    "canUserEdit": true
+}

@@ -1,0 +1,35 @@
+---
+# Report interfaces that are enabled but down (Juniper Junos)
+#
+# Lists the physical interfaces that are administratively up but have no
+# link, from `show interfaces terse`: unplugged cables, failed optics, or a
+# far end that is down.
+- name: Report down interfaces
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_pattern: ^(ge|xe|et|mge)-
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'junos'
+        fail_msg: Needs a Juniper Junos device
+        quiet: true
+
+    - name: Get the interfaces
+      juniper.device.junos_command:
+        commands: show interfaces terse
+      register: show
+
+    - name: Read the interfaces
+      ansible.builtin.set_fact:
+        physical: >-
+          {{ show.stdout[0] | regex_findall('(?m)^(\S+)\s+(up|down)\s+(up|down)\s*$')
+          | selectattr(0, 'search', interface_pattern) | list }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interfaces_checked: "{{ physical | length }}"
+          enabled_but_down: "{{ physical | selectattr(1, 'equalto', 'up') | selectattr(2, 'equalto', 'down') | map(attribute=0) | list }}"
+          disabled: "{{ physical | selectattr(1, 'equalto', 'down') | map(attribute=0) | list }}"

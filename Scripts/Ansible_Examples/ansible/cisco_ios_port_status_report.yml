@@ -1,0 +1,42 @@
+---
+# Report port status (Cisco IOS / IOS-XE)
+#
+# Lists each port's description, status, VLAN, duplex, speed and type from
+# show interfaces status, with counts and the ports that are not connected.
+# The Cisco IOS counterpart of ciscosmb_port_status_report.yml.
+- name: Report port status
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the port status
+      cisco.ios.ios_command:
+        commands: show interfaces status
+      register: show
+
+    - name: Read each port
+      ansible.builtin.set_fact:
+        ports: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for line in show.stdout[0].splitlines() -%}
+          {%- set m = line | regex_findall('^([A-Za-z]+[\d/.:]+)\s+(.*\S|)\s*(?<!-)(notconnect|connected|err-disabled|disabled|inactive|monitoring|suspended|sfpAbsent|xcvrAbsent|noOperMem|faulty)\s+(\S+)\s+(\S+)\s+(\S+)\s*(.*?)\s*$') -%}
+          {%- if m -%}
+          {%- set ns.rows = ns.rows + [{'port': m[0][0], 'name': m[0][1], 'status': m[0][2], 'vlan': m[0][3],
+          'duplex': m[0][4], 'speed': m[0][5], 'type': m[0][6]}] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          total: "{{ ports | length }}"
+          up: "{{ ports | selectattr('status', 'equalto', 'connected') | list | length }}"
+          down: "{{ ports | rejectattr('status', 'equalto', 'connected') | list | length }}"
+          down_ports: "{{ ports | rejectattr('status', 'equalto', 'connected') | map(attribute='port') | list }}"
+          ports: "{{ ports }}"

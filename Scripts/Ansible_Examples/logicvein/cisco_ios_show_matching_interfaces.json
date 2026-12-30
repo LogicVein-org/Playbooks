@@ -1,0 +1,217 @@
+{
+    "versionId": -2,
+    "visualScriptId": "2d874bd6-d45e-5d2a-a43e-429f35cc3a37",
+    "managedNetworks": [
+        "Default"
+    ],
+    "name": "Ansible - Cisco IOS - Show matching interfaces",
+    "author": "lvi-script-sandbox-utils",
+    "description": "Show the interfaces that have given IP addresses (Cisco IOS / IOS-XE)",
+    "nodes": [
+        {
+            "nodeId": "7ae0e565-fa9e-5940-a6ae-890ed331abe8",
+            "versionId": 900,
+            "type": "device_search",
+            "alias": "Pick Devices",
+            "nodeConfig": {
+                "resolution": {
+                    "ipData": "",
+                    "ipScheme": "ipAddress",
+                    "networks": [
+                        "Default"
+                    ]
+                },
+                "replacements": {
+                    "mode": "perjob",
+                    "values": {
+                        "all": {
+                            "ip_addresses": {
+                                "value": "172.18.20.2,172.18.20.3,198.51.100.4"
+                            }
+                        }
+                    },
+                    "replacements": [
+                        {
+                            "key": "726353b7-dfb5-50c9-b715-9e36ec105b61",
+                            "name": "ip_addresses",
+                            "type": "string",
+                            "values": "",
+                            "children": [],
+                            "entryType": "replacement",
+                            "originalText": "172.18.20.2,172.18.20.3,198.51.100.4",
+                            "isOriginalDefault": true
+                        }
+                    ]
+                }
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 200,
+                "data": {
+                    "name": "device_search",
+                    "config": {
+                        "resolution": {
+                            "type": "device_resolution"
+                        },
+                        "replacements": {
+                            "type": "DeviceReplacementMap"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "device",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": true,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "83b34643-03cc-5de6-a0d4-494f023382d7",
+            "versionId": 900,
+            "type": "script_exec",
+            "alias": "Run Ansible",
+            "nodeConfig": {
+                "script": "import lvi_script_sandbox_utils as lvi\n\nresult = lvi.run_ansible(\n    \"cisco_ios_show_matching_interfaces.yml\",\n    {\n        \"ip_addresses\": lvi.get(\"ip_addresses\", default=\"172.18.20.2,172.18.20.3,198.51.100.4\"),\n    },\n)\nif not result.ok:\n    lvi.fail(result.message)\n\n# The playbook's last task, \"Report\", holds its results.\nreport = result.task(\"Report\")[\"result\"][\"msg\"]\nlvi.set(**report, **result.to_globals())",
+                "version": 1
+            },
+            "nodeProperties": {
+                "x": 550,
+                "y": 200,
+                "data": {
+                    "name": "script_exec",
+                    "config": {
+                        "script": {
+                            "type": "String"
+                        },
+                        "scriptFile": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [
+                        {
+                            "name": "prev",
+                            "type": "Any",
+                            "autowire": "None",
+                            "autowireOn": "NoConnection",
+                            "inputUsage": "User",
+                            "isOptional": false,
+                            "typeInference": "None"
+                        }
+                    ],
+                    "outputs": [
+                        {
+                            "name": "output",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "eachOutput",
+                            "tags": [],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        },
+                        {
+                            "name": "error",
+                            "tags": [
+                                "Error"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Control",
+                    "isStartNode": false,
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission",
+                        "org.ziptie.playbook.scriptNode.cudPermission"
+                    ],
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        },
+        {
+            "nodeId": "f89cb2a0-248a-58e9-9f42-9e8fdd3bbb12",
+            "versionId": 900,
+            "type": "memo",
+            "alias": "About",
+            "nodeConfig": {
+                "content": "<span style=\"font-size:10px\">Show the interfaces that have given IP addresses (Cisco IOS / IOS-XE)<br>Finds the interfaces whose address (from `show ip interface brief`) is one of ip_addresses (comma-separated), and returns `show interfaces` for each.<br>Ansible playbook:<br>• cisco_ios_show_matching_interfaces.yml<br>Inputs:<br>• ip_addresses<br>Returns:<br>• match_count<br>• matches<br>• not_found</span>",
+                "plainText": "Show the interfaces that have given IP addresses (Cisco IOS / IOS-XE)\nFinds the interfaces whose address (from `show ip interface brief`) is one of ip_addresses (comma-separated), and returns `show interfaces` for each.\nAnsible playbook:\n• cisco_ios_show_matching_interfaces.yml\nInputs:\n• ip_addresses\nReturns:\n• match_count\n• matches\n• not_found"
+            },
+            "nodeProperties": {
+                "x": 250,
+                "y": 340,
+                "data": {
+                    "name": "memo",
+                    "config": {
+                        "content": {
+                            "type": "String"
+                        }
+                    },
+                    "inputs": [],
+                    "outputs": [
+                        {
+                            "name": "content",
+                            "tags": [
+                                "AlwaysFullOutput"
+                            ],
+                            "type": "Model",
+                            "typeInference": "None",
+                            "typeInferenceMatchName": ""
+                        }
+                    ],
+                    "category": "Input",
+                    "isStartNode": false,
+                    "scriptExtension": {
+                        "state": null
+                    },
+                    "importConfigFixer": {},
+                    "requiredPermissions": [
+                        "org.ziptie.playbook.cudPermission"
+                    ],
+                    "requiredEntitlements": [
+                        "Playbooks"
+                    ]
+                }
+            }
+        }
+    ],
+    "edges": [
+        {
+            "edgeId": "fb580046-cba8-5dbd-9d24-6e7f5163c419",
+            "versionId": 900,
+            "fromNode": "7ae0e565-fa9e-5940-a6ae-890ed331abe8",
+            "fromHandle": "device",
+            "toNode": "83b34643-03cc-5de6-a0d4-494f023382d7",
+            "toHandle": "prev"
+        }
+    ],
+    "canUserEdit": true
+}

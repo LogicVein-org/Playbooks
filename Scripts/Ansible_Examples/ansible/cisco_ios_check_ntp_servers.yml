@@ -1,0 +1,45 @@
+---
+# Check the NTP servers and clock (Cisco IOS / IOS-XE)
+#
+# Compares the configured NTP servers with ntp_servers (comma-separated):
+# a missing server or an extra one is a violation, and so is a clock that
+# isn't synchronized.
+- name: Check the NTP servers
+  hosts: all
+  gather_facts: false
+  vars:
+    ntp_servers: 10.50.10.1,10.50.10.2
+    require_sync: "true"
+  tasks:
+    - name: Check the platform
+      ansible.builtin.assert:
+        that: ansible_network_os.split('.')[-1] == 'ios'
+        fail_msg: Needs a Cisco IOS or IOS-XE device
+        quiet: true
+
+    - name: Get the NTP configuration and status
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | include ^ntp server
+          - show ntp status
+      register: show
+
+    - name: Compare
+      ansible.builtin.set_fact:
+        configured: "{{ show.stdout[0] | regex_findall('(?m)^ntp server (?:vrf \\S+ )?(\\S+)') }}"
+        wanted: "{{ ntp_servers.split(',') | map('trim') | reject('equalto', '') | list }}"
+        synchronized: "{{ show.stdout[1] is search('Clock is synchronized') }}"
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          compliant: "{{ violations | length == 0 }}"
+          violations: "{{ violations }}"
+          configured_servers: "{{ configured }}"
+          synchronized: "{{ synchronized }}"
+          stratum: "{{ show.stdout[1] | regex_findall('stratum (\\d+)') | first | default('') }}"
+      vars:
+        violations: >-
+          {{ wanted | reject('in', configured) | map('regex_replace', '^', 'Missing NTP server ') | list
+          + configured | reject('in', wanted) | map('regex_replace', '^', 'Unexpected NTP server ') | list
+          + (['Clock is not synchronized'] if require_sync | bool and not synchronized else []) }}

@@ -1,0 +1,47 @@
+---
+# Turn off insecure management services (MikroTik RouterOS)
+#
+# Disables the services in services (telnet, ftp, www and api by default)
+# that are enabled. Keep ssh or winbox enabled so the router stays
+# manageable; this playbook refuses to disable them.
+- name: Disable insecure services
+  hosts: all
+  gather_facts: false
+  vars:
+    services: telnet,ftp,www,api
+  tasks:
+    - name: Parse the services
+      ansible.builtin.set_fact:
+        wanted: "{{ services.split(',') | map('trim') | reject('equalto', '') | list }}"
+
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'routeros'
+          - wanted | length > 0
+          - wanted | select('in', ['ssh', 'winbox']) | list | length == 0
+          - wanted | reject('match', '^[\w-]+$') | list | length == 0
+        fail_msg: Needs a MikroTik RouterOS device, and services (not ssh or winbox)
+        quiet: true
+
+    - name: Get the services
+      community.routeros.command:
+        commands: /ip service print terse
+      register: show
+      check_mode: false
+
+    - name: Find the ones still enabled
+      ansible.builtin.set_fact:
+        enabled: >-
+          {{ show.stdout[0].splitlines() | select('search', 'name=') | reject('search', '^\s*\d+\s+[A-Z]*X')
+          | map('regex_findall', 'name=(\S+)') | map('first') | select('in', wanted) | list }}
+
+    - name: Disable them
+      community.routeros.command:
+        commands: /ip service disable {{ enabled | join(',') }}
+      when: enabled | length > 0 and not ansible_check_mode
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          disabled: "{{ enabled }}"

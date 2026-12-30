@@ -1,0 +1,35 @@
+---
+# Set an interface description (Cisco IOS / IOS-XE)
+#
+# Sets interface_name's description and saves the configuration; an empty
+# description removes it.
+- name: Set an interface description
+  hosts: all
+  gather_facts: false
+  vars:
+    interface_name: ""
+    description: ""
+  tasks:
+    - name: Check the platform and inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os.split('.')[-1] == 'ios'
+          - interface_name | length > 0
+          - description | length <= 200
+        fail_msg: Needs a Cisco IOS or IOS-XE device, interface_name, and a description of up to 200 characters
+        quiet: true
+
+    - name: Set the description
+      cisco.ios.ios_config:
+        parents: interface {{ interface_name }}
+        lines:
+          - "{{ ('description ' ~ description) if description else 'no description' }}"
+        save_when: changed
+      register: config
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          interface_name: "{{ interface_name }}"
+          description: "{{ description }}"
+          commands: "{{ config.commands | default([]) }}"
